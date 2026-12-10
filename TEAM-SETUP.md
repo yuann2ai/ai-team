@@ -127,6 +127,7 @@ Get-Content "$env:LOCALAPPDATA\agy-rotate\rotate.log" -Tail 5          # 동작 
   - 새 계정이 활성이 된 것은 잠깐이었습니다. 몇 분 뒤 스크립트가 계정을 바꾸지 않았는데도 원래 선택한 계정(`result.antigravity.selectedAccountId`, `restoresSelectionAtLaunch: true`)으로 돌아가 있었습니다. 정확한 계기는 확인하지 못했습니다. 지금 어느 계정이 활성인지는 `activeAccountId`로 다시 확인합니다.
   - 대기 계정 사용량은 마지막으로 그 계정을 쓴 시점 값입니다(`rateLimits.updatedAt`). 며칠 전 값이면 주간 한도가 이미 초기화됐을 수 있습니다.
 - **2026-12-10 omen_yuann PC 등록 완료**: 스크립트 경로는 팀장 워크트리(`...\workspaces\ai-team\on_boarding\tools\agy-account-rotate.ps1`)입니다. 등록 직후 `Start-ScheduledTask -TaskName 'Orca agy account rotate'`로 한 번 실행해 `LastTaskResult=0`과 실제 로그의 `decision=ok` 한 줄을 확인했습니다. 팀장 워크트리를 지우거나 옮기면 스케줄러가 스크립트를 찾지 못하므로 다시 등록합니다.
+- **Orca 앱이 꺼져 있으면 매 실행이 `decision=error | detail=account list failed`(종료 코드 `1`)로 남습니다.** 스크립트는 `orca account list`로 사용량을 읽는데, 그 명령이 실패하기 때문입니다. 계정은 바꾸지 않으므로 위험하지 않고, Orca를 다시 켜면 다음 실행부터 정상으로 돌아옵니다. 2026-12-10 omen_yuann PC에서는 14:01~17:31에 이 오류가 이어졌고, Orca가 17:40에 다시 시작된 뒤 정상으로 돌아왔습니다(그 사이 Orca가 꺼져 있었다고 추정). Orca를 다시 켠 직후 한 번은 `active account not found`가 날 수 있습니다.
 - 작업 스케줄러 등록 여부는 `Get-ScheduledTask -TaskName 'Orca agy account rotate'`로 확인합니다. 아무것도 안 나오면 아직 등록되지 않은 것입니다.
 
 ## 6. GitHub 첫 푸시
