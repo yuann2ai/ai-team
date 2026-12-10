@@ -17,6 +17,8 @@ orca status --json            # result.app.running, runtime.state = ready
 orca agent installed --json   # antigravity 가 목록에 있어야 함
 ```
 
+- 2026-12-10 다른 PC(Orca `1.4.301`)에서도 위 점검이 그대로 통과했습니다. 그 PC의 `orca agent installed` 결과는 `claude`, `codex`, `antigravity`, `copilot`이었습니다. 목록은 PC마다 다르므로 `antigravity`가 있는지만 확인하면 됩니다.
+
 ## 2. 저장소 준비
 
 1. **GitHub 저장소 생성** — 소유 계정을 기억해 둡니다(예: `yuann2ai`). 공개(PUBLIC)라면 README의 로컬 경로·운영 방식이 공개된다는 점을 확인합니다.
@@ -27,6 +29,23 @@ orca agent installed --json   # antigravity 가 목록에 있어야 함
    orca repo list --json   # 해당 repo 의 hookSettings.scripts.setup
    ```
    - 예: 훅이 `pnpm install`인데 pnpm 미설치·`package.json` 없음 → 훅을 비우거나 워커를 `--setup skip`으로 시작.
+
+### 2-A. 이 저장소를 다른 PC에 그대로 재현할 때
+
+이 저장소는 **독립 저장소로 받아서 Orca에 따로 등록**합니다. 다른 프로젝트들과 같이 쓰는 저장소에 브랜치 하나로 끼워 넣지 않습니다.
+
+```powershell
+git clone https://<소유계정>@github.com/<소유계정>/ai-team.git C:\Users\<사용자>\orca\projects\ai-team
+orca repo add --path C:\Users\<사용자>\orca\projects\ai-team --json   # hookSettings.scripts.setup 이 비어 있는지 확인
+```
+
+- zip을 받을 필요는 없습니다. `git clone`이면 `main`이 `origin/main`을 추적하는 상태로 바로 시작됩니다. zip은 원격 연결·추적이 없는 파일 묶음일 뿐입니다.
+- **공용 저장소에 브랜치로 넣으면 생긴 문제 (2026-12-10 실제로 겪음)**:
+  - 그 저장소의 setup 훅(`pnpm install`)을 그대로 물려받아 워커마다 `--setup skip`이 필요했습니다.
+  - 기본 브랜치가 `master`라서 `--base-branch`를 빠뜨리면 워커가 엉뚱한 코드에서 시작합니다.
+  - 원격이 여러 개라 잘못된 원격(`movie-lab`)으로 push할 위험이 있었습니다.
+  - 그 브랜치를 `main`으로 이름만 바꾸면 Orca가 그것을 기본 브랜치로 보고, 다른 프로젝트 워커가 ai-team 코드에서 출발할 수 있습니다 (시험해 보지는 않았음).
+- 받은 뒤 Orca에서 이 저장소에 팀장 워크트리를 만들고 Claude를 고릅니다 (위 3번). 새 세션은 그 팀장 워크트리에서 엽니다.
 
 ## 3. 팀장에게 첫 지시
 
@@ -87,10 +106,14 @@ Antigravity 활성 계정은 PC 전체에 하나이고 모든 agy 워커가 공�
 
 ```powershell
 $script = '<팀장 워크트리>\tools\agy-account-rotate.ps1'
-powershell -NoProfile -ExecutionPolicy Bypass -File $script -DryRun   # 먼저 시험
+powershell -NoProfile -ExecutionPolicy Bypass -File $script -DryRun -Threshold 70 -LogPath "$env:TEMP\agy-dryrun.log"   # 먼저 시험
 # 등록: README 5절의 Register-ScheduledTask 예시 (10분마다, -Threshold 70)
 Get-Content "$env:LOCALAPPDATA\agy-rotate\rotate.log" -Tail 5          # 동작 확인
 ```
+
+- 시험할 때는 `-LogPath`를 임시 폴더로 주면 실제 로그(`%LOCALAPPDATA%\agy-rotate\rotate.log`)에 시험 기록이 섞이지 않습니다.
+- 정상이면 `decision=ok | detail=below threshold`처럼 한 줄이 나오고 종료 코드는 `0`입니다 (2026-12-10 확인: Antigravity 계정 4개 인식, 활성 계정 10%).
+- 작업 스케줄러 등록 여부는 `Get-ScheduledTask -TaskName 'Orca agy account rotate'`로 확인합니다. 아무것도 안 나오면 아직 등록되지 않은 것입니다.
 
 ## 6. GitHub 첫 푸시
 
@@ -102,6 +125,23 @@ git push -u origin <팀장 브랜치>:main
 - **첫 푸시는 사용자가 직접 터미널에서** 합니다. 에이전트 세션은 로그인 창을 띄울 수 없어 `Cannot prompt because user interactivity has been disabled`로 실패합니다.
 - 원격 URL에 `<소유계정>@`을 넣어야 Git Credential Manager가 다른 저장 계정(예: 회사 계정)으로 푸시하지 않습니다. `gh` 로그인 계정과 git 저장 계정이 다를 수 있습니다.
 - 첫 푸시 뒤에는 로그인 정보가 저장되어 팀장이 직접 올릴 수 있습니다. 로컬 브랜치 이름이 `main`과 다르면 `git push`만으로는 거부되므로 `git push origin HEAD:main`을 씁니다.
+- push 뒤 추적이 안 걸려 있으면 `git branch -u origin/main`으로 연결합니다. `git status -sb`가 `## <브랜치>...origin/main`으로 나오면 됩니다.
+- push 확인: `git ls-remote origin`의 `refs/heads/main` 해시가 `git rev-parse HEAD`와 같으면 됩니다.
+
+### 6-A. 기존 GitHub 기록을 버리고 새로 시작할 때
+
+이전 기록을 다른 저장소로 옮겨 둔 뒤(예: `yuann-n3n/ai-team`), 지금 파일만 담은 **부모 없는 커밋 하나**로 `main`을 덮어씁니다 (2026-12-10에 이렇게 함).
+
+```powershell
+git add <올릴 파일들>; git commit -m "chore: fresh start of ai-team"
+$new = git commit-tree "HEAD^{tree}" -m "chore: fresh start of ai-team"   # 같은 파일, 부모 없는 커밋
+git reset --soft $new                                                     # 작업 폴더는 그대로
+git push -f origin HEAD:main                                              # 사용자가 직접 실행
+```
+
+- 다른 브랜치에서 갈라진 브랜치를 그냥 `-f`로 올리면 그 브랜치의 이전 커밋까지 같이 올라갑니다. 기록을 하나로 시작하려면 위처럼 부모 없는 커밋을 만듭니다.
+- 받아 둔 zip 같은 참고 파일은 커밋하지 말고 `.gitignore`에 넣습니다.
+- `-f`는 GitHub 쪽 기록을 지웁니다. 옮겨 둔 저장소에 기록이 있는지 먼저 확인합니다.
 
 ---
 
@@ -119,7 +159,7 @@ git push -u origin <팀장 브랜치>:main
 ## 체크리스트
 
 - [ ] 사전 점검 통과 (1절)
-- [ ] 초기 커밋, Orca 등록, setup 훅 확인 (2절)
+- [ ] 초기 커밋(또는 `git clone`), Orca 등록, setup 훅 확인 (2절·2-A절)
 - [ ] 워커 4명 시작, 킥오프 4종 통과 (4절)
 - [ ] 계정 자동 전환 등록, 로그 확인 (5절)
 - [ ] GitHub 첫 푸시, `git status -sb`가 `origin/main` 추적 (6절)
