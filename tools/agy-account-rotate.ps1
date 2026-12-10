@@ -1,0 +1,359 @@
+﻿<#
+.SYNOPSIS
+    Rotates the active Orca Antigravity account when usage meets or exceeds a threshold.
+
+.DESCRIPTION
+    Queries `orca account list --json`, checks the active Antigravity account's maximum
+    weekly/bucket usage percentage, and switches to the lowest-usage eligible account
+    below the threshold if needed.
+#>
+[CmdletBinding()]
+param(
+    [ValidateRange(0, 100)]
+    [double]$Threshold = 80,
+
+    [switch]$DryRun,
+
+    [string]$LogPath = (Join-Path $env:LOCALAPPDATA 'agy-rotate\rotate.log'),
+
+    [string]$InputJsonPath
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+function Get-Prop {
+    param(
+        $Object,
+        [Parameter(Mandatory = $true)]
+        [string]$Name
+    )
+
+    if ($null -eq $Object) {
+        return $null
+    }
+    $prop = $Object.PSObject.Properties[$Name]
+    if ($null -eq $prop) {
+        return $null
+    }
+    return $prop.Value
+}
+
+function Write-RotateLog {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
+
+        [Parameter(Mandatory = $true)]
+        [string]$ActiveEmail,
+
+        [Parameter(Mandatory = $true)]
+        [string]$UsageText,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateSet('ok', 'switch', 'dry-run', 'no-candidate', 'error')]
+        [string]$Decision,
+
+        [string]$Detail = ''
+    )
+
+    $timestamp = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ssK')
+    $safeEmail = if ([string]::IsNullOrWhiteSpace($ActiveEmail)) { 'unknown' } else { $ActiveEmail }
+    $line = "{0} | active={1} | usage={2} | threshold={3}% | decision={4}" -f $timestamp, $safeEmail, $UsageText, $Threshold, $Decision
+    if (-not [string]::IsNullOrWhiteSpace($Detail)) {
+        $line = "$line | detail=$Detail"
+    }
+
+    $dir = Split-Path -Parent $Path
+    if (-not [string]::IsNullOrWhiteSpace($dir) -and -not (Test-Path -LiteralPath $dir)) {
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    }
+
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::AppendAllText($Path, $line + [Environment]::NewLine, $utf8NoBom)
+    return $line
+}
+
+function Get-OrcaCliCommand {
+    if (-not [string]::IsNullOrWhiteSpace($env:ORCA_CLI_COMMAND)) {
+        return $env:ORCA_CLI_COMMAND
+    }
+    return 'orca'
+}
+
+function Invoke-OrcaJson {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$CliCommand,
+
+        [Parameter(Mandatory = $true)]
+        [string[]]$Arguments
+    )
+
+    $prevPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $rawLines = & $CliCommand @Arguments 2>$null
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $prevPreference
+    }
+
+    if ($exitCode -ne 0) {
+        throw "Orca CLI exited with code $exitCode for: $($Arguments -join ' ')"
+    }
+
+    $rawText = ($rawLines | Out-String).Trim()
+    if ([string]::IsNullOrWhiteSpace($rawText)) {
+        throw "Orca CLI returned empty output for: $($Arguments -join ' ')"
+    }
+
+    $parsed = $rawText | ConvertFrom-Json
+    if ((Get-Prop -Object $parsed -Name 'ok') -ne $true) {
+        throw "Orca CLI response ok != true for: $($Arguments -join ' ')"
+    }
+
+    return $parsed
+}
+
+function Get-MaxUsedPercent {
+    param($RateLimits)
+
+    if ($null -eq $RateLimits) {
+        return $null
+    }
+
+    $values = New-Object System.Collections.Generic.List[double]
+
+    $weekly = Get-Prop -Object $RateLimits -Name 'weekly'
+    $weeklyPct = Get-Prop -Object $weekly -Name 'usedPercent'
+    if ($null -ne $weeklyPct) {
+        [double]$num = 0
+        if ([double]::TryParse([string]$weeklyPct, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$num)) {
+            $values.Add($num)
+        }
+    }
+
+    $buckets = Get-Prop -Object $RateLimits -Name 'buckets'
+    if ($null -ne $buckets) {
+        foreach ($bucket in @($buckets)) {
+            $bucketPct = Get-Prop -Object $bucket -Name 'usedPercent'
+            if ($null -ne $bucketPct) {
+                [double]$num = 0
+                if ([double]::TryParse([string]$bucketPct, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$num)) {
+                    $values.Add($num)
+                }
+            }
+        }
+    }
+
+    if ($values.Count -eq 0) {
+        return $null
+    }
+
+    $max = $values[0]
+    for ($i = 1; $i -lt $values.Count; $i++) {
+        if ($values[$i] -gt $max) {
+            $max = $values[$i]
+        }
+    }
+    return $max
+}
+
+function Find-ActiveAccountEntry {
+    param(
+        [Parameter(Mandatory = $true)]
+        $Accounts,
+
+        [string]$ActiveAccountId
+    )
+
+    $list = @($Accounts)
+    if (-not [string]::IsNullOrWhiteSpace($ActiveAccountId)) {
+        foreach ($entry in $list) {
+            if ((Get-Prop -Object $entry -Name 'accountId') -eq $ActiveAccountId) {
+                return $entry
+            }
+        }
+    }
+
+    foreach ($entry in $list) {
+        if ((Get-Prop -Object $entry -Name 'active') -eq $true) {
+            return $entry
+        }
+    }
+
+    return $null
+}
+
+function Select-BestCandidate {
+    param(
+        [Parameter(Mandatory = $true)]
+        $Accounts,
+
+        [string]$ActiveAccountId,
+
+        [Parameter(Mandatory = $true)]
+        [double]$Limit
+    )
+
+    $best = $null
+    foreach ($entry in @($Accounts)) {
+        $acctId = [string](Get-Prop -Object $entry -Name 'accountId')
+        if ([string]::IsNullOrWhiteSpace($acctId)) {
+            continue
+        }
+        if (-not [string]::IsNullOrWhiteSpace($ActiveAccountId) -and $acctId -eq $ActiveAccountId) {
+            continue
+        }
+        if ((Get-Prop -Object $entry -Name 'active') -eq $true -and [string]::IsNullOrWhiteSpace($ActiveAccountId)) {
+            continue
+        }
+
+        $usage = Get-MaxUsedPercent -RateLimits (Get-Prop -Object $entry -Name 'rateLimits')
+        if ($null -eq $usage) {
+            continue
+        }
+        if ($usage -ge $Limit) {
+            continue
+        }
+
+        if ($null -eq $best -or $usage -lt $best.Usage) {
+            $email = [string](Get-Prop -Object $entry -Name 'email')
+            if ([string]::IsNullOrWhiteSpace($email)) {
+                $email = 'unknown'
+            }
+            $best = [PSCustomObject]@{
+                AccountId = $acctId
+                Email     = $email
+                Usage     = $usage
+            }
+        }
+    }
+
+    return $best
+}
+
+function Get-AccountListPayload {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$CliCommand,
+
+        [string]$JsonPath
+    )
+
+    if (-not [string]::IsNullOrWhiteSpace($JsonPath)) {
+        if (-not (Test-Path -LiteralPath $JsonPath)) {
+            throw "InputJsonPath not found: $JsonPath"
+        }
+        $raw = Get-Content -LiteralPath $JsonPath -Raw -Encoding UTF8
+        $parsed = $raw | ConvertFrom-Json
+        if ((Get-Prop -Object $parsed -Name 'ok') -ne $true) {
+            throw 'Input JSON ok != true'
+        }
+        return $parsed
+    }
+
+    return (Invoke-OrcaJson -CliCommand $CliCommand -Arguments @('account', 'list', '--json'))
+}
+
+$orcaCli = Get-OrcaCliCommand
+
+try {
+    $listPayload = Get-AccountListPayload -CliCommand $orcaCli -JsonPath $InputJsonPath
+}
+catch {
+    $msg = Write-RotateLog -Path $LogPath -ActiveEmail 'unknown' -UsageText 'unknown' -Decision 'error' -Detail 'account list failed'
+    Write-Output $msg
+    exit 1
+}
+
+$resultObj = Get-Prop -Object $listPayload -Name 'result'
+$antigravityObj = Get-Prop -Object $resultObj -Name 'antigravity'
+$rateLimitsObj = Get-Prop -Object $resultObj -Name 'rateLimits'
+$antigravityAccounts = Get-Prop -Object $rateLimitsObj -Name 'antigravityAccounts'
+
+if ($null -eq $antigravityObj -or $null -eq $antigravityAccounts -or @($antigravityAccounts).Count -eq 0) {
+    $msg = Write-RotateLog -Path $LogPath -ActiveEmail 'unknown' -UsageText 'unknown' -Decision 'error' -Detail 'antigravity account data missing'
+    Write-Output $msg
+    exit 1
+}
+
+$activeAccountId = [string](Get-Prop -Object $antigravityObj -Name 'activeAccountId')
+$activeEntry = Find-ActiveAccountEntry -Accounts $antigravityAccounts -ActiveAccountId $activeAccountId
+if ($null -eq $activeEntry) {
+    $msg = Write-RotateLog -Path $LogPath -ActiveEmail 'unknown' -UsageText 'unknown' -Decision 'error' -Detail 'active account not found'
+    Write-Output $msg
+    exit 1
+}
+
+if ([string]::IsNullOrWhiteSpace($activeAccountId)) {
+    $activeAccountId = [string](Get-Prop -Object $activeEntry -Name 'accountId')
+}
+
+$activeEmail = [string](Get-Prop -Object $activeEntry -Name 'email')
+if ([string]::IsNullOrWhiteSpace($activeEmail)) {
+    $currentAccount = Get-Prop -Object $antigravityObj -Name 'currentAccount'
+    $activeEmail = [string](Get-Prop -Object $currentAccount -Name 'email')
+}
+if ([string]::IsNullOrWhiteSpace($activeEmail)) {
+    $activeEmail = 'unknown'
+}
+
+$activeUsage = Get-MaxUsedPercent -RateLimits (Get-Prop -Object $activeEntry -Name 'rateLimits')
+if ($null -eq $activeUsage) {
+    $msg = Write-RotateLog -Path $LogPath -ActiveEmail $activeEmail -UsageText 'null' -Decision 'error' -Detail 'active account usage unavailable'
+    Write-Output $msg
+    exit 1
+}
+
+$activeUsageText = "$activeUsage%"
+
+if ($activeUsage -lt $Threshold) {
+    $msg = Write-RotateLog -Path $LogPath -ActiveEmail $activeEmail -UsageText $activeUsageText -Decision 'ok' -Detail 'below threshold'
+    Write-Output $msg
+    exit 0
+}
+
+$candidate = Select-BestCandidate -Accounts $antigravityAccounts -ActiveAccountId $activeAccountId -Limit $Threshold
+if ($null -eq $candidate) {
+    $warnText = '모든 계정이 임계값 이상'
+    $msg = Write-RotateLog -Path $LogPath -ActiveEmail $activeEmail -UsageText $activeUsageText -Decision 'no-candidate' -Detail $warnText
+    Write-Warning "${warnText} (active=${activeEmail}, usage=${activeUsageText}, threshold=${Threshold}%). 전환하지 않습니다."
+    Write-Output $msg
+    exit 2
+}
+
+if ($DryRun) {
+    $detail = "would switch to $($candidate.Email) ($($candidate.Usage)%)"
+    $msg = Write-RotateLog -Path $LogPath -ActiveEmail $activeEmail -UsageText $activeUsageText -Decision 'dry-run' -Detail $detail
+    Write-Output "[DRY-RUN] Active account $activeEmail ($activeUsageText) >= $Threshold%. Would select $($candidate.Email) ($($candidate.Usage)%)."
+    Write-Output $msg
+    exit 0
+}
+
+try {
+    $null = Invoke-OrcaJson -CliCommand $orcaCli -Arguments @('account', 'select', '--agent', 'antigravity', '--account', $candidate.AccountId, '--json')
+    $verifyPayload = Invoke-OrcaJson -CliCommand $orcaCli -Arguments @('account', 'list', '--json')
+}
+catch {
+    $msg = Write-RotateLog -Path $LogPath -ActiveEmail $activeEmail -UsageText $activeUsageText -Decision 'error' -Detail 'account select or verification failed'
+    Write-Output $msg
+    exit 1
+}
+
+$verifyResult = Get-Prop -Object $verifyPayload -Name 'result'
+$verifyAg = Get-Prop -Object $verifyResult -Name 'antigravity'
+$newActiveId = [string](Get-Prop -Object $verifyAg -Name 'activeAccountId')
+
+if ($newActiveId -ne $candidate.AccountId) {
+    $msg = Write-RotateLog -Path $LogPath -ActiveEmail $activeEmail -UsageText $activeUsageText -Decision 'error' -Detail "verification mismatch: active did not change to $($candidate.Email)"
+    Write-Output $msg
+    exit 1
+}
+
+$detail = "switched to $($candidate.Email) ($($candidate.Usage)%)"
+$msg = Write-RotateLog -Path $LogPath -ActiveEmail $activeEmail -UsageText $activeUsageText -Decision 'switch' -Detail $detail
+Write-Output $msg
+exit 0
