@@ -18,6 +18,8 @@ orca agent installed --json   # antigravity 가 목록에 있어야 함
 ```
 
 - 2026-12-10 다른 PC(Orca `1.4.301`)에서도 위 점검이 그대로 통과했습니다. 그 PC의 `orca agent installed` 결과는 `claude`, `codex`, `antigravity`, `copilot`이었습니다. 목록은 PC마다 다르므로 `antigravity`가 있는지만 확인하면 됩니다.
+- 이 팀의 "Gemini 워커"는 `--agent antigravity`입니다. 목록에 `gemini`(Gemini CLI)가 없어도 상관없습니다.
+- `where.exe claude`가 README 설명과 달리 npm의 `claude.cmd`나 `.local\bin\claude.exe`를 먼저 보여 줘도 `claude --version`이 나오면 통과입니다 (2026-12-10 omen_yuann PC).
 
 ## 2. 저장소 준비
 
@@ -45,6 +47,7 @@ orca repo add --path C:\Users\<사용자>\orca\projects\ai-team --json   # hookS
   - 기본 브랜치가 `master`라서 `--base-branch`를 빠뜨리면 워커가 엉뚱한 코드에서 시작합니다.
   - 원격이 여러 개라 잘못된 원격(`movie-lab`)으로 push할 위험이 있었습니다.
   - 그 브랜치를 `main`으로 이름만 바꾸면 Orca가 그것을 기본 브랜치로 보고, 다른 프로젝트 워커가 ai-team 코드에서 출발할 수 있습니다 (시험해 보지는 않았음).
+- 예전 방식으로 등록했던 공용 저장소(예: `claude_pjt`, 훅 `pnpm install`)가 Orca에 남아 있어도, 같은 GitHub 원격을 가리킬 뿐 새로 등록한 저장소의 워커에는 영향이 없습니다. 킥오프 gemini-1이 "같은 원격의 다른 저장소 훅은 실패한다"고 보고할 수 있으니 혼동하지 않습니다. 더 쓰지 않으면 Orca에서 지워도 됩니다.
 - 받은 뒤 Orca에서 이 저장소에 팀장 워크트리를 만들고 Claude를 고릅니다 (위 3번). 새 세션은 그 팀장 워크트리에서 엽니다.
 
 ## 3. 팀장에게 첫 지시
@@ -100,6 +103,10 @@ Get-ChildItem $out -Filter *.out | ForEach-Object { "== $($_.Name)"; Get-Content
 | gemini-3 | ask/reply | 팀장이 `orca orchestration reply --id <msg> --body "<암호>"`로 답하고, 워커가 같은 암호를 보고 |
 | gemini-4 | README 대조 | 불일치 목록 → 팀장이 검수 후 README 수정을 후속 작업으로 맡김 |
 
+- **2026-12-10 omen_yuann PC (Orca `1.4.301`)**: 위 스크립트를 `--setup skip` 없이 실행해 4명 모두 시작, 4종 모두 통과했습니다.
+- gemini-3에게 줄 암호는 팀장이 그 자리에서 정해 답하면 됩니다. 워커가 같은 문자열을 보고하는지만 봅니다.
+- gemini-4 후속 작업은 `send --to dispatch:<gemini-4 dispatch>`로 맡기고(README.md 하나만 수정·커밋, push 금지), 팀장이 diff를 읽은 뒤 `git merge --ff-only yuann2ai/gemini-4`로 병합합니다. 워커가 "다시 확인했다"고 쓴 문장이 실제로 확인한 것인지 꼭 봅니다. 예: 시험하지 않은 동작을 "1.4.301에서도 동일"이라고 적은 것을 팀장이 고쳤습니다.
+
 ## 5. 계정 자동 전환 켜기 (README 5절)
 
 Antigravity 활성 계정은 PC 전체에 하나이고 모든 agy 워커가 공유합니다. 사용량 표시가 늦게 갱신되므로 70%에서 미리 전환합니다.
@@ -113,6 +120,8 @@ Get-Content "$env:LOCALAPPDATA\agy-rotate\rotate.log" -Tail 5          # 동작 
 
 - 시험할 때는 `-LogPath`를 임시 폴더로 주면 실제 로그(`%LOCALAPPDATA%\agy-rotate\rotate.log`)에 시험 기록이 섞이지 않습니다.
 - 정상이면 `decision=ok | detail=below threshold`처럼 한 줄이 나오고 종료 코드는 `0`입니다 (2026-12-10 확인: Antigravity 계정 4개 인식, 활성 계정 10%).
+- DryRun 사용량은 `weekly`와 `buckets` 중 큰 값이라 `orca account list`의 주간 사용량보다 높게 나올 수 있습니다 (2026-12-10 omen_yuann PC: 주간 10%, DryRun 33%).
+- **다른 계정이 모두 한도 근처면 등록을 미룹니다.** 옮겨 갈 후보가 없어 스크립트는 경고(종료 코드 `2`)만 남깁니다. 2026-12-10 omen_yuann PC는 4개 중 3개가 99~100%라 DryRun만 하고 등록은 미뤘습니다.
 - 작업 스케줄러 등록 여부는 `Get-ScheduledTask -TaskName 'Orca agy account rotate'`로 확인합니다. 아무것도 안 나오면 아직 등록되지 않은 것입니다.
 
 ## 6. GitHub 첫 푸시
@@ -152,7 +161,7 @@ git push -f origin HEAD:main                                              # 사�
 3. **파일 하나는 워커 하나** — 같은 파일을 여러 워커에게 나누면 충돌합니다.
 4. **`--base-branch <팀장 브랜치>`** — `new-child`는 기본 브랜치(master)에서 갈라집니다.
 5. **new-child 워커는 끝나도 열려 있음** — 더 안 쓸 워커는 `orca orchestration worker-release --dispatch <id>`.
-6. **계정 공유 주의** — 다른 워크스페이스의 팀장도 agy 워커를 띄우면 같은 계정을 나눠 씁니다. 한도에 걸리면: `orca account select` → `worker-stop` → `worker-start --task <id> --retry-of <dispatch>`.
+6. **계정 공유 주의** — 다른 워크스페이스의 팀장도 agy 워커를 띄우면 같은 계정을 나눠 씁니다. 한도에 걸리면: `orca account select` → `worker-stop` → (Task가 failed가 아니면) `task-update --id <task> --status failed` → `worker-start --task <id> --retry-of <dispatch>`. `--retry-of`는 failed Task만 받습니다.
 7. **팀장이 검수** — 워커 보고를 받으면 diff를 직접 확인한 뒤 팀장 브랜치에 병합·푸시합니다.
 8. **README가 기준** — 운영 방식이 바뀌면 이 저장소의 README와 이 문서를 고칩니다.
 

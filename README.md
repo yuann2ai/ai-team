@@ -162,7 +162,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 - 이 저장소의 `<팀장 워크트리>\tools\agy-account-rotate.ps1`로 자동 전환을 수행합니다.
 - **동작**: 활성 계정 사용량(`weekly`와 `buckets` 중 최댓값)이 `-Threshold` 이상이면, 기준 미만인 계정 중 가장 낮은 계정으로 전환하고 전환 여부를 다시 확인합니다. 후보가 없으면 전환하지 않고 경고(종료 코드 `2`)합니다.
 - **옵션**: `-Threshold` (기본 `80`), `-DryRun`, `-LogPath` (기본 `%LOCALAPPDATA%\agy-rotate\rotate.log`)
-- 이 PC에서는 Windows 작업 스케줄러 작업 `"Orca agy account rotate"`가 10분마다 `-Threshold 70`으로 실행됩니다.
+- 운영 기준은 Windows 작업 스케줄러 작업 `"Orca agy account rotate"`를 10분마다 `-Threshold 70`으로 실행하는 것입니다. 원래 PC에는 등록되어 있지만 PC마다 따로 등록해야 하며, 등록 여부는 `Get-ScheduledTask -TaskName 'Orca agy account rotate'`로 확인합니다.
   ```powershell
   # 작업 스케줄러 등록 예시
   $script = '<스크립트 경로>'
@@ -193,7 +193,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 - **새 워크트리에 `.env`나 `node_modules`가 없을 때**:
   - Git Worktree는 추적되지 않은(`.gitignore`) 파일을 복사하지 않습니다. **Settings → Repository → Hooks**에 워크트리 생성 후 `.env` 복사나 패키지 설치 명령이 자동 실행되도록 등록해 두면 매번 수동 세팅할 필요가 없습니다.
 - **새 워크트리 생성 시 저장소 setup 훅이 실패할 때 (`--setup`)**:
-  - 새 워크트리(`new-child`, `new-top-level`)는 `--setup`을 생략하면 프로젝트 설정에서 끄지 않았다면 저장소 setup 훅이 자동으로 실행됩니다.
+  - 새 워크트리(`new-child`, `new-top-level`)는 `--setup`을 생략하면, 프로젝트 설정에서 setup을 꺼 두지 않은 한 저장소 setup 훅이 자동으로 실행됩니다.
   - 훅이 실패하는 저장소(예: `pnpm` 미설치 환경인데 훅이 `pnpm install`을 실행)에서는 `orca orchestration worker-start`에 `--setup skip`을 전달합니다.
   - `--setup run|skip|inherit`는 새 워크트리에만 사용할 수 있으며 `current` 등 기존 워크트리에서는 거부됩니다.
 - **PowerShell에서 `npm.ps1`, `gemini.ps1` 등 `.ps1` 래퍼 실행이 막힐 때**:
@@ -203,7 +203,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
   - 빈 저장소(커밋 0개)에서는 분기할 `HEAD`가 없으므로 먼저 초기 커밋을 하나 만들어 두어야 합니다.
 - **`new-child` 워커 워크트리에 팀장 브랜치의 파일이 없을 때**:
   - 증상: 팀장이 자기 브랜치(예: `yuann/oche-lab`)에 스캐폴드·계약 파일을 커밋한 뒤 `--worktree new-child`로 워커를 띄웠는데, 워커가 "작업 트리에 `CONTRACT.md`/`package.json` 등이 없다"고 `ask`로 질문해 옵니다.
-  - 원인: `new-child`는 이름과 달리 **팀장 워크트리의 `HEAD`가 아니라 저장소 기본 브랜치(`master`/`main`)에서 분기**합니다. 팀장 브랜치에만 있는 커밋은 워커 브랜치에 포함되지 않습니다. (Orca `1.4.301`에서도 동일 동작 확인)
+  - 원인: `new-child`는 이름과 달리 **팀장 워크트리의 `HEAD`가 아니라 저장소 기본 브랜치(`master`/`main`)에서 분기**합니다. 팀장 브랜치에만 있는 커밋은 워커 브랜치에 포함되지 않습니다. (Orca `1.4.296`에서 확인. `1.4.301`에서는 처음부터 `--base-branch`를 지정해 운영했으므로 지정하지 않았을 때의 동작은 다시 확인하지 않았습니다.)
   - 예방: 워커를 띄울 때 분기 기준을 명시합니다.
     ```powershell
     orca orchestration worker-start --environment local --worktree new-child --name <이름> `
