@@ -25,4 +25,5 @@ GitHub: https://github.com/yuann2ai/ai-team (`main`). 이전 기록은 `yuann-n3
 - Orca setup 훅은 비어 있음 → 워커 시작 때 `--setup skip`이 꼭 필요하지는 않다.
 - 팀장 워크트리 브랜치는 `main`이 아니므로 `new-child` 워커에는 `--base-branch <팀장 브랜치>`를 준다 (4절 스크립트가 자동으로 넣음).
 - README 5절의 스크립트 경로(`C:\Users\yuann2\...\n3n_claude\...`)는 원래 PC 기준이다. 이 PC에서는 `<팀장 워크트리>\tools\agy-account-rotate.ps1`.
-- 계정 자동 전환 작업 스케줄러는 아직 등록하지 않았다.
+- 계정 자동 전환 작업 스케줄러 `Orca agy account rotate`는 2026-12-10에 등록했다 (10분마다, `-Threshold 70`, 스크립트는 이 팀장 워크트리의 `tools\agy-account-rotate.ps1`). 로그: `%LOCALAPPDATA%\agy-rotate\rotate.log`.
+- 킥오프 4종은 2026-12-10에 모두 통과했다. 워커 gemini-1~4는 release했고, 워크트리는 사용자 요청으로 남겨 두었다.

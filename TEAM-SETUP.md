@@ -123,6 +123,10 @@ Get-Content "$env:LOCALAPPDATA\agy-rotate\rotate.log" -Tail 5          # 동작 
 - DryRun 사용량은 `weekly`와 `buckets` 중 큰 값이라 `orca account list`의 주간 사용량보다 높게 나올 수 있습니다 (2026-12-10 omen_yuann PC: 주간 10%, DryRun 33%).
 - **다른 계정이 모두 한도 근처면 등록을 미룹니다.** 옮겨 갈 후보가 없어 스크립트는 경고(종료 코드 `2`)만 남깁니다. 2026-12-10 omen_yuann PC는 4개 중 3개가 99~100%라 DryRun만 하고 등록은 미뤘습니다.
 - **새 계정을 추가하면 Orca가 그 계정을 바로 활성 계정으로 바꿉니다.** 사용량이 아직 수집되지 않은 동안에는 DryRun이 `usage=null | decision=error | detail=active account usage unavailable`(종료 코드 `1`)로 끝나고 전환하지 않습니다 (2026-12-10 omen_yuann PC). 사용량이 `orca account list --json`에 잡힌 뒤 DryRun이 `decision=ok`가 되는지 다시 보고 스케줄러를 등록합니다.
+  - 기다려도 안 잡히면 Orca 하단 사용량 패널에서 새로고침합니다. 바로 수집됐습니다(사용량 소모 없음). 패널의 숫자는 **남은 양**(`Weekly Limit Remaining`)이라, 패널 `97%`는 CLI·스크립트의 `usedPercent=3`과 같은 값입니다.
+  - 새 계정이 활성이 된 것은 잠깐이었습니다. 몇 분 뒤 스크립트가 계정을 바꾸지 않았는데도 원래 선택한 계정(`result.antigravity.selectedAccountId`, `restoresSelectionAtLaunch: true`)으로 돌아가 있었습니다. 정확한 계기는 확인하지 못했습니다. 지금 어느 계정이 활성인지는 `activeAccountId`로 다시 확인합니다.
+  - 대기 계정 사용량은 마지막으로 그 계정을 쓴 시점 값입니다(`rateLimits.updatedAt`). 며칠 전 값이면 주간 한도가 이미 초기화됐을 수 있습니다.
+- **2026-12-10 omen_yuann PC 등록 완료**: 스크립트 경로는 팀장 워크트리(`...\workspaces\ai-team\on_boarding\tools\agy-account-rotate.ps1`)입니다. 등록 직후 `Start-ScheduledTask -TaskName 'Orca agy account rotate'`로 한 번 실행해 `LastTaskResult=0`과 실제 로그의 `decision=ok` 한 줄을 확인했습니다. 팀장 워크트리를 지우거나 옮기면 스케줄러가 스크립트를 찾지 못하므로 다시 등록합니다.
 - 작업 스케줄러 등록 여부는 `Get-ScheduledTask -TaskName 'Orca agy account rotate'`로 확인합니다. 아무것도 안 나오면 아직 등록되지 않은 것입니다.
 
 ## 6. GitHub 첫 푸시
