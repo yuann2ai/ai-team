@@ -1,6 +1,6 @@
 # Orca 오케스트레이터-워커 팀 운영 가이드 (Windows)
 
-Windows 10/11 환경에서 **Orca (`1.4.296` 기준)**를 이용해 **팀장(Orchestrator) 1명 + 워커(Worker) 여러 명**으로 팀을 구성하고 운영하는 실전 가이드입니다.
+Windows 10/11 환경에서 **Orca (`1.4.301` 기준)**를 이용해 **팀장(Orchestrator) 1명 + 워커(Worker) 여러 명**으로 팀을 구성하고 운영하는 실전 가이드입니다.
 
 > **이 저장소의 README가 팀 운영 기준 문서입니다.** 새 프로젝트에서 팀을 처음부터 잡을 때는 [TEAM-SETUP.md](TEAM-SETUP.md)의 순서와 [`templates/kickoff/`](templates/kickoff/) 지시서 템플릿을 사용하세요.
 
@@ -18,8 +18,8 @@ Windows 10/11 환경에서 **Orca (`1.4.296` 기준)**를 이용해 **팀장(Orc
 
 - `orca orchestration worker-start --help`에 안내된 `--agent` ID 예시:
   `claude`, `codex`, `copilot`, `cursor`, `antigravity`, `dsh`, `muse`, `zcode`, `opencode`, `opencode2`
-  *(이 목록은 예시이며, 이 PC에서 실제로 사용할 수 있는 ID는 `orca agent installed --json`으로 확인합니다. 현재 설치된 ID는 `claude`, `gemini`, `antigravity`, `codex`, `opencode`, `opencode2`, `copilot`, `grok`, `kimi`입니다.)*
-- **참고**: `gemini`(Gemini CLI)와 `antigravity`(Antigravity)는 별개의 `--agent` ID로 둘 다 이 PC에 설치되어 있으며, 이 팀에서는 Gemini 워커로 **`--agent antigravity`**를 사용합니다. (`--agent gemini`로 워커가 정상 기동되는지는 아직 확인하지 않았습니다.)
+  *(이 목록은 예시이며, PC마다 설치·활성화된 ID가 다르므로 `orca agent installed --json`으로 직접 확인합니다. **Settings → Agents**에서 꺼 둔 에이전트는 목록에서 빠집니다. 예: 한 PC에서는 `claude`, `codex`, `antigravity`, `copilot`이 조회됩니다.)*
+- **참고**: 이 팀에서 부르는 "Gemini 워커"(`gemini-1`~`4`)는 **`--agent antigravity`**로 띄우는 워커를 가리킵니다. 별개의 `--agent gemini`(Gemini CLI) ID는 이 팀에서 사용하지 않습니다.
 - Codex 계정을 추가로 인증해 두었다면 `--agent codex`도 동일하게 워커로 혼합할 수 있습니다.
 
 ---
@@ -83,7 +83,7 @@ if ($parts -notcontains $binDir) {
    orca status --json
    orca worktree current --json
    ```
-   - `claude`가 Orca에서 **시스템 기본값(`~/.claude`)**으로 연결된 경우, `orca account list --json`의 관리 계정 배열은 비어 보일 수 있으나 `claude auth status`와 Orca 사용량 패널에서 정상 동작합니다.
+   - `claude`가 Orca에서 **시스템 기본값(`~/.claude`)**으로 연결된 경우, `orca account list --json`에서는 `result.claude.activeAccountId`가 `null`이고 `systemDefaultHome`·`systemDefaultEmail`로 표시됩니다(별도 관리 계정을 추가하지 않았다면 `result.claude.accounts` 배열은 비어 있음). `claude auth status`와 Orca 사용량 패널에서 정상 동작합니다.
 
 ---
 
@@ -119,7 +119,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 ```
 
 ### 3) 병렬 모니터링 및 응답
-- 팀장이 `orca orchestration worker-start --environment local --worktree new-child --name <이름> --agent <에이전트> --spec "..."`를 실행하면 각 워커가 독립 워크트리에서 동시에 작업합니다. *(Orca `1.4.296`에서는 `--name`을 생략하면 Orca가 워크트리 이름을 자동으로 정해 줍니다.)*
+- 팀장이 `orca orchestration worker-start --environment local --worktree new-child --name <이름> --agent <에이전트> --spec "..."`를 실행하면 각 워커가 독립 워크트리에서 동시에 작업합니다. *(Orca `1.4.301`에서도 `--name`을 생략하면 Orca가 워크트리 이름을 자동으로 정해 줍니다.)*
 - 여러 줄 지시문을 넘길 때는 지시문을 파일로 작성한 뒤 `--spec` 대신 `--spec-file <경로>`로 넘기고, `orca orchestration reply` / `orca orchestration send`의 여러 줄 본문도 파일로 작성해 `--body-file <경로>`로 넘깁니다. heredoc(`<<`, `<<<`)은 셸이 멈출 수 있으므로 사용하지 마세요.
 - 워커가 진행 중 팀장에게 질문(`ask`)을 보내면 팀장이 `orca orchestration reply --id <message_id> --body "..."`로 답변합니다.
 - 주요 상태 조회 명령:
@@ -127,13 +127,19 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
   orca worktree ps
   orca orchestration task-list
   orca orchestration worker-list
+  orca orchestration worker-show --dispatch <dispatch_id>   # autoReleaseAt·승인 대기(agentWait) 확인
   orca orchestration worker-read --dispatch <dispatch_id>
   ```
+- 추가 운영·복구 명령:
+  - 모델·추론 강도 지정: `orca orchestration worker-start ... --model <id> --effort <level>` (`orca agent models --agent <id> --json`으로 모델 ID 조회, `--effort`는 `--model`과 함께 사용)
+  - 작업 중 워커에 즉시 개입: `orca orchestration send --to dispatch:<dispatch_id> --subject "..." --body "..." --interrupt`
+  - 맥락 복구: `orca orchestration brief --dispatch <dispatch_id>`(전체 지시서 재조회), `orca orchestration inbox --terminal run:<run_id> --full`(팀장 메일함 이력 조회)
+  - 프로세스 종료 불명확 시 강제 격리: `orca orchestration worker-abandon --dispatch <dispatch_id>`(프로세스 조작 없이 Dispatch만 fence 처리)
 - 하단 상태바에서 Claude / Antigravity / Copilot 사용량을 보며 잔여량에 따라 워커 에이전트를 분배합니다.
 
 ### 4) 결과 검수 및 정리
 - 워커가 완료되면 각 워크트리의 Diff와 테스트 결과를 확인하고, 통과한 변경만 메인 작업 브랜치로 병합·커밋합니다.
-- `--worktree current` 등 기존 워크트리 워커는 `--keep-open`을 주지 않으면 완료 후 자동으로 닫히지만(계속 열어두려면 `--keep-open` 또는 `orca orchestration worker-keep-open --dispatch <dispatch_id>` 사용), `new-child`/`new-top-level` 워커는 `--keep-open` 없이도 열린 채 남습니다(receipt의 `keepOpenByDefault`). 더 쓰지 않을 워커는 `orca orchestration worker-release --dispatch <dispatch_id>`로 닫습니다.
+- `--worktree current` 등 기존 워크트리 워커는 `--keep-open`을 주지 않으면 `worker_done` 수락 후 약 2분 뒤 자동 release가 예약됩니다(`autoReleaseAt`이 `worker-show`·`worker-list`에 표시되며, chat 워커도 동일하게 적용). 계속 열어두려면 `--keep-open` 또는 `orca orchestration worker-keep-open --dispatch <dispatch_id>`를 사용합니다. `new-child`/`new-top-level` 워커는 receipt에 `keepOpenByDefault`가 있을 때 열린 채 남습니다. 자동 해제 전에 더 빨리 닫거나 `worker-keep-open`을 해제하려면 `orca orchestration worker-release --dispatch <dispatch_id>`를 사용합니다.
 
 ---
 
@@ -153,7 +159,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 - **주의 (2026-12-08 실측)**: 사용량 표시가 늦게 갱신됩니다. 화면에 `83%`로 보이던 계정이 실제로는 한도에 걸려 워커가 멈춘 사례(`"Individual quota reached"`)가 있어 전환 기준을 낮게(`70%`) 잡으며, 대기 계정의 사용량 수치는 몇 시간 전 값일 수 있습니다.
 
 ### 자동 전환 (`agy-account-rotate.ps1`)
-- 팀장 저장소 `n3n_claude`의 `tools/agy-account-rotate.ps1`(`ai-team` 워크스페이스: `C:\Users\yuann2\orca\workspaces\n3n_claude\ai-team\tools\agy-account-rotate.ps1`)로 자동 전환을 수행합니다.
+- 이 저장소의 `<팀장 워크트리>\tools\agy-account-rotate.ps1`로 자동 전환을 수행합니다.
 - **동작**: 활성 계정 사용량(`weekly`와 `buckets` 중 최댓값)이 `-Threshold` 이상이면, 기준 미만인 계정 중 가장 낮은 계정으로 전환하고 전환 여부를 다시 확인합니다. 후보가 없으면 전환하지 않고 경고(종료 코드 `2`)합니다.
 - **옵션**: `-Threshold` (기본 `80`), `-DryRun`, `-LogPath` (기본 `%LOCALAPPDATA%\agy-rotate\rotate.log`)
 - 이 PC에서는 Windows 작업 스케줄러 작업 `"Orca agy account rotate"`가 10분마다 `-Threshold 70`으로 실행됩니다.
@@ -174,7 +180,8 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 - **한도에 걸렸을 때 복구 순서**:
   1. `orca account select --agent antigravity --account <id|email>`로 여유 계정 선택
   2. `orca orchestration worker-stop --dispatch <id>`
-  3. `orca orchestration worker-start --environment local --task <task_id> --retry-of <dispatch_id> --agent antigravity`
+  3. Task 상태가 아직 `failed`가 아니면 `orca orchestration task-update --id <task_id> --status failed` 실행 (`--retry-of`는 `failed` 상태의 Task만 `--task`로 지정 가능)
+  4. `orca orchestration worker-start --environment local --task <task_id> --retry-of <dispatch_id>` *(같은 에이전트 재시도 시 `--agent` 생략 가능)*
 
 ---
 
@@ -186,7 +193,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 - **새 워크트리에 `.env`나 `node_modules`가 없을 때**:
   - Git Worktree는 추적되지 않은(`.gitignore`) 파일을 복사하지 않습니다. **Settings → Repository → Hooks**에 워크트리 생성 후 `.env` 복사나 패키지 설치 명령이 자동 실행되도록 등록해 두면 매번 수동 세팅할 필요가 없습니다.
 - **새 워크트리 생성 시 저장소 setup 훅이 실패할 때 (`--setup`)**:
-  - 새 워크트리(`new-child`, `new-top-level`)는 `--setup`을 생략하면 저장소 setup 훅이 자동으로 실행됩니다.
+  - 새 워크트리(`new-child`, `new-top-level`)는 `--setup`을 생략하면 프로젝트 설정에서 끄지 않았다면 저장소 setup 훅이 자동으로 실행됩니다.
   - 훅이 실패하는 저장소(예: `pnpm` 미설치 환경인데 훅이 `pnpm install`을 실행)에서는 `orca orchestration worker-start`에 `--setup skip`을 전달합니다.
   - `--setup run|skip|inherit`는 새 워크트리에만 사용할 수 있으며 `current` 등 기존 워크트리에서는 거부됩니다.
 - **PowerShell에서 `npm.ps1`, `gemini.ps1` 등 `.ps1` 래퍼 실행이 막힐 때**:
@@ -196,7 +203,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
   - 빈 저장소(커밋 0개)에서는 분기할 `HEAD`가 없으므로 먼저 초기 커밋을 하나 만들어 두어야 합니다.
 - **`new-child` 워커 워크트리에 팀장 브랜치의 파일이 없을 때**:
   - 증상: 팀장이 자기 브랜치(예: `yuann/oche-lab`)에 스캐폴드·계약 파일을 커밋한 뒤 `--worktree new-child`로 워커를 띄웠는데, 워커가 "작업 트리에 `CONTRACT.md`/`package.json` 등이 없다"고 `ask`로 질문해 옵니다.
-  - 원인: `new-child`는 이름과 달리 **팀장 워크트리의 `HEAD`가 아니라 저장소 기본 브랜치(`master`/`main`)에서 분기**합니다. 팀장 브랜치에만 있는 커밋은 워커 브랜치에 포함되지 않습니다. (Orca `1.4.296`에서 확인)
+  - 원인: `new-child`는 이름과 달리 **팀장 워크트리의 `HEAD`가 아니라 저장소 기본 브랜치(`master`/`main`)에서 분기**합니다. 팀장 브랜치에만 있는 커밋은 워커 브랜치에 포함되지 않습니다. (Orca `1.4.301`에서도 동일 동작 확인)
   - 예방: 워커를 띄울 때 분기 기준을 명시합니다.
     ```powershell
     orca orchestration worker-start --environment local --worktree new-child --name <이름> `
