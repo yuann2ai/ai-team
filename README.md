@@ -1,10 +1,10 @@
-# Orca 오케스트레이터-워커 팀 운영 가이드 (Windows)
+# Orca 오케스트레이터-워커 팀 운영 가이드 (macOS)
 
-Windows 10/11 환경에서 **Orca (`1.4.301` 기준)**를 이용해 **팀장(Orchestrator) 1명 + 워커(Worker) 여러 명**으로 팀을 구성하고 운영하는 실전 가이드입니다.
+macOS에서 **Orca (`1.4.306` 기준)**를 이용해 **팀장(Orchestrator) 1명 + 워커(Worker) 여러 명**으로 팀을 구성하고 운영하는 실전 가이드입니다. 원래 Windows 기준으로 작성된 문서를 macOS(zsh)용으로 옮겼습니다.
 
 > **이 저장소의 README가 팀 운영 기준 문서입니다.** 새 프로젝트에서 팀을 처음부터 잡을 때는 [TEAM-SETUP.md](TEAM-SETUP.md)의 순서와 [`templates/kickoff/`](templates/kickoff/) 지시서 템플릿을 사용하세요.
 
-> 기존 가이드에서 실제 Orca CLI 동작과 달랐던 부분(`orca worktree create` vs `orca orchestration worker-start`, `gemini`/`antigravity` 에이전트 ID 구분 및 팀 워커 운영 기준, `claude` PATH 등록 방식)을 현재 PC 환경에 맞게 보완했습니다.
+> Windows 전용 부분(PowerShell, `C:\Users\...` 경로, Windows 작업 스케줄러, `.ps1` 스크립트)은 macOS 대응 방법으로 바꿨습니다. 계정 자동 전환 스크립트(`agy-account-rotate.ps1`)는 아직 macOS로 옮기지 않았습니다 (5절).
 
 ---
 
@@ -18,72 +18,67 @@ Windows 10/11 환경에서 **Orca (`1.4.301` 기준)**를 이용해 **팀장(Orc
 
 - `orca orchestration worker-start --help`에 안내된 `--agent` ID 예시:
   `claude`, `codex`, `copilot`, `cursor`, `antigravity`, `dsh`, `muse`, `zcode`, `opencode`, `opencode2`
-  *(이 목록은 예시이며, PC마다 설치·활성화된 ID가 다르므로 `orca agent installed --json`으로 직접 확인합니다. **Settings → Agents**에서 꺼 둔 에이전트는 목록에서 빠집니다. 예: 한 PC에서는 `claude`, `codex`, `antigravity`, `copilot`이 조회됩니다.)*
+  *(이 목록은 예시입니다. 실제 사용 가능한 ID는 `$ORCA_CLI_COMMAND agent installed --json`으로 확인하고, **Settings → Agents**에서 꺼 둔 에이전트는 목록에서 빠집니다.)*
+- **확인 (이 Mac, 2026-12-12)**: `"$ORCA" agent installed --json`에는 `claude`(기본), `gemini`, `antigravity`가 나옵니다. 따라서 `--agent antigravity` 워커를 바로 띄울 수 있습니다. 설치 목록은 PC와 설정에 따라 달라질 수 있으므로 워커를 띄우기 전에 다시 확인합니다.
 - **참고**: 이 팀에서 부르는 "Gemini 워커"(`gemini-1`~`4`)는 **`--agent antigravity`**로 띄우는 워커를 가리킵니다. 별개의 `--agent gemini`(Gemini CLI) ID는 이 팀에서 사용하지 않습니다.
-- Codex 계정을 추가로 인증해 두었다면 `--agent codex`도 동일하게 워커로 혼합할 수 있습니다.
 
 ---
 
-## 2. 1단계: Windows 사전 준비 및 PATH 확인
+## 2. 1단계: macOS 사전 준비 및 PATH 확인
 
-PowerShell을 열고 아래 명령어로 필수 도구와 로그인 상태를 점검합니다.
+터미널(zsh)을 열고 아래 명령으로 필수 도구와 로그인 상태를 점검합니다.
 
-```powershell
+```zsh
 git --version
-orca --version
+ORCA="${ORCA_CLI_COMMAND:-orca}"   # Orca 앱 안의 CLI 경로. 에이전트 터미널에서는 ORCA_CLI_COMMAND가 설정되어 있음
+"$ORCA" --version
 claude --version
 claude auth status
 ```
 
 ### `claude` 명령이 터미널 `PATH`에 없을 때
-Orca나 Claude Desktop만 설치한 경우 `claude.exe`는 아래 내부 경로에만 존재해 일반 터미널에서 `claude`가 인식되지 않을 수 있습니다.
-- Orca 관리 런타임: `%APPDATA%\orca\agent-runtimes\claude\<버전>\claude.exe`
-- Claude Desktop 내장: `%LOCALAPPDATA%\Claude-Data\...\claude-code\<버전>\...\claude.exe`
+Orca만 설치한 경우 `claude` 실행 파일은 아래 경로에만 있어 일반 터미널에서 `claude`가 인식되지 않을 수 있습니다.
+- Orca 관리 런타임: `~/Library/Application Support/orca/agent-runtimes/claude/<버전>/claude`
 
-버전 폴더를 직접 `PATH`에 넣으면 업데이트 시 경로가 어긋날 수 있으므로, **`%USERPROFILE%\.local\bin\claude.cmd` 래퍼**를 두고 `%USERPROFILE%\.local\bin`을 사용자 `PATH`에 등록하는 방식을 권장합니다.
+버전 폴더를 직접 `PATH`에 넣으면 업데이트 시 경로가 어긋날 수 있으므로, **`~/.local/bin/claude` 래퍼 스크립트**를 두고 `~/.local/bin`을 `PATH`에 넣는 방식을 권장합니다.
 
-```powershell
-$binDir = "$env:USERPROFILE\.local\bin"
-New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+```zsh
+mkdir -p ~/.local/bin
+cat > ~/.local/bin/claude <<'EOF'
+#!/bin/zsh
+base="$HOME/Library/Application Support/orca/agent-runtimes/claude"
+ver=$(ls -1 "$base" 2>/dev/null | sort -V | tail -1)
+if [[ -n "$ver" && -x "$base/$ver/claude" ]]; then
+  exec "$base/$ver/claude" "$@"
+fi
+echo "claude binary not found in $base" >&2
+exit 1
+EOF
+chmod +x ~/.local/bin/claude
 
-@'
-@echo off
-setlocal
-for /f "delims=" %%D in ('dir /b /ad /o-d "%APPDATA%\orca\agent-runtimes\claude" 2^>nul') do (
-  if exist "%APPDATA%\orca\agent-runtimes\claude\%%D\claude.exe" (
-    "%APPDATA%\orca\agent-runtimes\claude\%%D\claude.exe" %*
-    exit /b %ERRORLEVEL%
-  )
-)
-echo claude.exe not found in %APPDATA%\orca\agent-runtimes\claude >&2
-exit /b 1
-'@ | Set-Content -Path "$binDir\claude.cmd" -Encoding ASCII
-
-$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-$parts = if ($userPath) { $userPath -split ';' | Where-Object { $_ -ne '' } } else { @() }
-if ($parts -notcontains $binDir) {
-  [Environment]::SetEnvironmentVariable("Path", (($parts + $binDir) -join ';'), "User")
-}
+# ~/.zshrc 에 PATH 추가 (이미 있으면 생략)
+grep -q 'HOME/.local/bin' ~/.zshrc 2>/dev/null || echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 ```
 
-등록 후에는 **새 PowerShell 창**을 열어 `where.exe claude`와 `claude --version`이 정상 출력되는지 확인합니다.
+등록 후에는 **새 터미널 창**을 열어 `which claude`와 `claude --version`이 정상 출력되는지 확인합니다.
 
-### Windows 주의사항
-- Windows 사용자 폴더 경로(`C:\Users\이름`)에 한글이나 공백이 있으면 일부 CLI 연동 시 문제가 생길 수 있으므로 영문 계정 경로를 권장합니다.
+### macOS 주의사항
+- 사용자 폴더 경로나 저장소 경로에 공백이 있으면 일부 CLI 연동에서 문제가 생길 수 있으므로 가능하면 공백 없는 경로를 씁니다.
+- Orca 안에서 실행되는 에이전트 터미널은 `ORCA_CLI_COMMAND`, `ORCA_AGENT_SESSION_ID` 같은 환경 변수를 받습니다. 이 값이 있으면 `orca` 대신 그 경로를 쓰는 것이 안전합니다.
 
 ---
 
 ## 3. 2단계: Orca 설정 및 상태 점검
 
-1. **Settings → Terminal**: 기본 셸을 `PowerShell`로 지정
+1. **Settings → Terminal**: 기본 셸을 `zsh`로 지정
 2. **Settings → Agents**: `Refresh` 후 에이전트 인식 확인
 3. **Settings → General → Orca CLI**: `orca` CLI 활성화 (에이전트가 터미널에서 `orca` 명령을 직접 호출할 수 있게 함)
 4. **상태 확인**:
-   ```powershell
-   orca status --json
-   orca worktree current --json
+   ```zsh
+   "$ORCA" status --json
+   "$ORCA" worktree current --json
    ```
-   - `claude`가 Orca에서 **시스템 기본값(`~/.claude`)**으로 연결된 경우, `orca account list --json`에서는 `result.claude.activeAccountId`가 `null`이고 `systemDefaultHome`·`systemDefaultEmail`로 표시됩니다(별도 관리 계정을 추가하지 않았다면 `result.claude.accounts` 배열은 비어 있음). `claude auth status`와 Orca 사용량 패널에서 정상 동작합니다.
+   - `claude`가 Orca에서 **시스템 기본값(`~/.claude`)**으로 연결된 경우, `"$ORCA" account list --json`에서는 `result.claude.activeAccountId`가 `null`이고 `result.claude.accounts` 배열이 비어 있습니다(별도 관리 계정을 추가하지 않은 경우). 이 PC의 `result.claude` 객체에는 `accounts`, `activeAccountId`, `activeAccountIdsByRuntime`만 있고 `systemDefaultHome`·`systemDefaultEmail` 키는 노출되지 않습니다. `claude auth status`와 Orca 사용량 패널에서 정상 동작합니다.
 
 ---
 
@@ -119,69 +114,57 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 ```
 
 ### 3) 병렬 모니터링 및 응답
-- 팀장이 `orca orchestration worker-start --environment local --worktree new-child --name <이름> --agent <에이전트> --spec "..."`를 실행하면 각 워커가 독립 워크트리에서 동시에 작업합니다. *(Orca `1.4.301`에서도 `--name`을 생략하면 Orca가 워크트리 이름을 자동으로 정해 줍니다.)*
+- 팀장이 `"$ORCA" orchestration worker-start --environment local --worktree new-child --name <이름> --agent <에이전트> --spec "..."`를 실행하면 각 워커가 독립 워크트리에서 동시에 작업합니다. *(Orca `1.4.301`에서도 `--name`을 생략하면 Orca가 워크트리 이름을 자동으로 정해 줍니다.)*
 - 여러 줄 지시문을 넘길 때는 지시문을 파일로 작성한 뒤 `--spec` 대신 `--spec-file <경로>`로 넘기고, `orca orchestration reply` / `orca orchestration send`의 여러 줄 본문도 파일로 작성해 `--body-file <경로>`로 넘깁니다. heredoc(`<<`, `<<<`)은 셸이 멈출 수 있으므로 사용하지 마세요.
-- 워커가 진행 중 팀장에게 질문(`ask`)을 보내면 팀장이 `orca orchestration reply --id <message_id> --body "..."`로 답변합니다.
+- 워커가 진행 중 팀장에게 질문(`ask`)을 보내면 팀장이 `"$ORCA" orchestration reply --id <message_id> --body "..."`로 답변합니다.
 - 주요 상태 조회 명령:
-  ```powershell
-  orca worktree ps
-  orca orchestration task-list
-  orca orchestration worker-list
-  orca orchestration worker-show --dispatch <dispatch_id>   # autoReleaseAt·승인 대기(agentWait) 확인
-  orca orchestration worker-read --dispatch <dispatch_id>
+  ```zsh
+  "$ORCA" worktree ps
+  "$ORCA" orchestration task-list
+  "$ORCA" orchestration worker-list
+  "$ORCA" orchestration worker-show --dispatch <dispatch_id>   # autoReleaseAt·승인 대기(agentWait) 확인
+  "$ORCA" orchestration worker-read --dispatch <dispatch_id>
   ```
 - 추가 운영·복구 명령:
-  - 모델·추론 강도 지정: `orca orchestration worker-start ... --model <id> --effort <level>` (`orca agent models --agent <id> --json`으로 모델 ID 조회, `--effort`는 `--model`과 함께 사용)
-  - 작업 중 워커에 즉시 개입: `orca orchestration send --to dispatch:<dispatch_id> --subject "..." --body "..." --interrupt`
-  - 맥락 복구: `orca orchestration brief --dispatch <dispatch_id>`(전체 지시서 재조회), `orca orchestration inbox --terminal run:<run_id> --full`(팀장 메일함 이력 조회)
-  - 프로세스 종료 불명확 시 강제 격리: `orca orchestration worker-abandon --dispatch <dispatch_id>`(프로세스 조작 없이 Dispatch만 fence 처리)
-- 하단 상태바에서 Claude / Antigravity / Copilot 사용량을 보며 잔여량에 따라 워커 에이전트를 분배합니다.
+  - 모델·추론 강도 지정: `worker-start ... --model <id> --effort <level>` (`"$ORCA" agent models --agent <id> --json`으로 모델 ID 조회, `--effort`는 `--model`과 함께 사용)
+  - 작업 중 워커에 즉시 개입: `"$ORCA" orchestration send --to dispatch:<dispatch_id> --subject "..." --body "..." --interrupt`
+  - 맥락 복구: `"$ORCA" orchestration brief --dispatch <dispatch_id>`(전체 지시서 재조회), `"$ORCA" orchestration inbox --terminal run:<run_id> --full`(팀장 메일함 이력 조회)
+  - 프로세스 종료 불명확 시 강제 격리: `"$ORCA" orchestration worker-abandon --dispatch <dispatch_id>`(프로세스 조작 없이 Dispatch만 fence 처리)
+- Orca 하단 상태바에서 Claude / Antigravity / Copilot 사용량을 보며 잔여량에 따라 워커 에이전트를 분배합니다.
 
 ### 4) 결과 검수 및 정리
 - 워커가 완료되면 각 워크트리의 Diff와 테스트 결과를 확인하고, 통과한 변경만 메인 작업 브랜치로 병합·커밋합니다.
-- `--worktree current` 등 기존 워크트리 워커는 `--keep-open`을 주지 않으면 `worker_done` 수락 후 약 2분 뒤 자동 release가 예약됩니다(`autoReleaseAt`이 `worker-show`·`worker-list`에 표시되며, chat 워커도 동일하게 적용). 계속 열어두려면 `--keep-open` 또는 `orca orchestration worker-keep-open --dispatch <dispatch_id>`를 사용합니다. `new-child`/`new-top-level` 워커는 receipt에 `keepOpenByDefault`가 있을 때 열린 채 남습니다. 자동 해제 전에 더 빨리 닫거나 `worker-keep-open`을 해제하려면 `orca orchestration worker-release --dispatch <dispatch_id>`를 사용합니다.
+- `--worktree current` 등 기존 워크트리 워커는 `--keep-open`을 주지 않으면 `worker_done` 수락 후 약 2분 뒤 자동 release가 예약됩니다(`autoReleaseAt`이 `worker-show`·`worker-list`에 표시되며, chat 워커도 동일하게 적용). 계속 열어두려면 `--keep-open` 또는 `"$ORCA" orchestration worker-keep-open --dispatch <dispatch_id>`를 사용합니다. `new-child`/`new-top-level` 워커는 receipt에 `keepOpenByDefault`가 있을 때 열린 채 남습니다. 자동 해제 전에 더 빨리 닫거나 `worker-keep-open`을 해제하려면 `"$ORCA" orchestration worker-release --dispatch <dispatch_id>`를 사용합니다.
 
 ---
 
 ## 5. Antigravity 계정 전환 (사용량 한도 대비)
 
 ### 계정 구조와 확인·전환 명령
-- Orca에 Antigravity 계정을 여러 개 등록할 수 있지만 **활성 계정은 PC 전체에 하나**뿐이며, 다른 워크스페이스를 포함한 모든 `antigravity`(`agy`) 워커가 그 활성 계정을 함께 사용합니다. `orca orchestration worker-start`에는 계정을 고르는 옵션이 없습니다.
+- Orca에 Antigravity 계정을 여러 개 등록할 수 있지만 **활성 계정은 맥 전체에 하나**뿐이며, 다른 워크스페이스를 포함한 모든 `antigravity`(`agy`) 워커가 그 활성 계정을 함께 사용합니다. `worker-start`에는 계정을 고르는 옵션이 없습니다.
 - **확인 및 전환 명령**:
-  ```powershell
+  ```zsh
   # 활성 계정과 계정별 주간 사용량 확인
   # (result.antigravity.activeAccountId, result.rateLimits.antigravityAccounts[].rateLimits.weekly.usedPercent)
-  orca account list --json
+  "$ORCA" account list --json
 
   # 여유 계정으로 전환 (이후 새로 뜨는 에이전트부터 적용)
-  orca account select --agent antigravity --account <id|email>
+  "$ORCA" account select --agent antigravity --account <id|email>
   ```
-- **주의 (2026-12-08 실측)**: 사용량 표시가 늦게 갱신됩니다. 화면에 `83%`로 보이던 계정이 실제로는 한도에 걸려 워커가 멈춘 사례(`"Individual quota reached"`)가 있어 전환 기준을 낮게(`70%`) 잡으며, 대기 계정의 사용량 수치는 몇 시간 전 값일 수 있습니다.
+- **주의 (2026-12-08 실측, Windows PC)**: 사용량 표시가 늦게 갱신됩니다. 화면에 `83%`로 보이던 계정이 실제로는 한도에 걸려 워커가 멈춘 사례(`"Individual quota reached"`)가 있어 전환 기준을 낮게(`70%`) 잡으며, 대기 계정의 사용량 수치는 몇 시간 전 값일 수 있습니다.
 
-### 자동 전환 (`agy-account-rotate.ps1`)
-- 이 저장소의 `<팀장 워크트리>\tools\agy-account-rotate.ps1`로 자동 전환을 수행합니다.
-- **동작**: 활성 계정 사용량(`weekly`와 `buckets` 중 최댓값)이 `-Threshold` 이상이면, 기준 미만인 계정 중 가장 낮은 계정으로 전환하고 전환 여부를 다시 확인합니다. 후보가 없으면 전환하지 않고 경고(종료 코드 `2`)합니다.
-- **옵션**: `-Threshold` (기본 `80`), `-DryRun`, `-LogPath` (기본 `%LOCALAPPDATA%\agy-rotate\rotate.log`)
-- 운영 기준은 Windows 작업 스케줄러 작업 `"Orca agy account rotate"`를 10분마다 `-Threshold 70`으로 실행하는 것입니다. 원래 PC에는 등록되어 있지만 PC마다 따로 등록해야 하며, 등록 여부는 `Get-ScheduledTask -TaskName 'Orca agy account rotate'`로 확인합니다.
-  ```powershell
-  # 작업 스케줄러 등록 예시
-  $script = '<스크립트 경로>'
-  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`" -Threshold 70"
-  $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 10)
-  $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
-  Register-ScheduledTask -TaskName 'Orca agy account rotate' -Action $action -Trigger $trigger -Settings $settings
-
-  # 자동 전환 스케줄러 끄기
-  Unregister-ScheduledTask -TaskName 'Orca agy account rotate'
-  ```
+### 자동 전환 (Windows 스크립트 — macOS 미이전)
+- 원본 저장소의 `tools/agy-account-rotate.ps1`은 **PowerShell 스크립트**이고 Windows 작업 스케줄러를 전제로 합니다. **macOS에서는 아직 실행하지 않습니다.** macOS로 옮길지는 별도로 결정합니다.
+- **동작 (원본 스크립트 기준)**: 활성 계정 사용량(`weekly`와 `buckets` 중 최댓값)이 `-Threshold` 이상이면, 기준 미만인 계정 중 가장 낮은 계정으로 전환하고 전환 여부를 다시 확인합니다. 후보가 없으면 전환하지 않고 경고(종료 코드 `2`)합니다.
+- macOS에서 같은 주기로 돌리려면 `launchd`(LaunchAgent)를 쓸 수 있습니다. 전환은 계정 설정을 바꾸므로 **등록 전에 사용자 확인을 받습니다.**
 
 ### 맥락 유지와 한도 초과 시 복구 순서
 - **맥락**: 대기 중인 워커에 새 일을 줄 때 활성 계정이 바뀌어 있어도 이전 대화 맥락은 유지됐습니다(`gemini-2` 시험). 하지만 작업 도중 한도에 걸려 `worker-stop` 후 `--retry-of`로 다시 시작하면 지시서와 작업 공간 파일만 남고 대화 맥락은 사라지므로, 워커 지시서에 **"단계마다 커밋"**을 넣습니다.
 - **한도에 걸렸을 때 복구 순서**:
-  1. `orca account select --agent antigravity --account <id|email>`로 여유 계정 선택
-  2. `orca orchestration worker-stop --dispatch <id>`
-  3. Task 상태가 아직 `failed`가 아니면 `orca orchestration task-update --id <task_id> --status failed` 실행 (`--retry-of`는 `failed` 상태의 Task만 `--task`로 지정 가능)
-  4. `orca orchestration worker-start --environment local --task <task_id> --retry-of <dispatch_id>` *(같은 에이전트 재시도 시 `--agent` 생략 가능)*
+  1. `"$ORCA" account select --agent antigravity --account <id|email>`로 여유 계정 선택
+  2. `"$ORCA" orchestration worker-stop --dispatch <id>`
+  3. Task 상태가 아직 `failed`가 아니면 `"$ORCA" orchestration task-update --id <task_id> --status failed` 실행 (`--retry-of`는 `failed` 상태의 Task만 `--task`로 지정 가능)
+  4. `"$ORCA" orchestration worker-start --environment local --task <task_id> --retry-of <dispatch_id>` *(같은 에이전트 재시도 시 `--agent` 생략 가능)*
 
 ---
 
@@ -189,24 +172,21 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 
 - **새 터미널에서 `claude`가 안 뜰 때**:
   - `PATH` 변경 전 열린 터미널은 이전 환경변수를 유지하므로 **Orca 또는 터미널을 새로 열어** 확인하세요.
-  - `where.exe claude` 실행 시 `%USERPROFILE%\.local\bin\claude.cmd`가 나와야 합니다.
+  - `which claude`가 `~/.local/bin/claude`를 가리켜야 합니다.
 - **새 워크트리에 `.env`나 `node_modules`가 없을 때**:
   - Git Worktree는 추적되지 않은(`.gitignore`) 파일을 복사하지 않습니다. **Settings → Repository → Hooks**에 워크트리 생성 후 `.env` 복사나 패키지 설치 명령이 자동 실행되도록 등록해 두면 매번 수동 세팅할 필요가 없습니다.
 - **새 워크트리 생성 시 저장소 setup 훅이 실패할 때 (`--setup`)**:
   - 새 워크트리(`new-child`, `new-top-level`)는 `--setup`을 생략하면, 프로젝트 설정에서 setup을 꺼 두지 않은 한 저장소 setup 훅이 자동으로 실행됩니다.
-  - 훅이 실패하는 저장소(예: `pnpm` 미설치 환경인데 훅이 `pnpm install`을 실행)에서는 `orca orchestration worker-start`에 `--setup skip`을 전달합니다.
+  - 훅이 실패하는 저장소(예: `pnpm` 미설치 환경인데 훅이 `pnpm install`을 실행)에서는 `worker-start`에 `--setup skip`을 전달합니다.
   - `--setup run|skip|inherit`는 새 워크트리에만 사용할 수 있으며 `current` 등 기존 워크트리에서는 거부됩니다.
-- **PowerShell에서 `npm.ps1`, `gemini.ps1` 등 `.ps1` 래퍼 실행이 막힐 때**:
-  - PowerShell 실행 정책이 `Undefined`이면 `npm.ps1`, `gemini.ps1` 같은 `.ps1` 래퍼 실행이 차단됩니다.
-  - `npm.cmd`처럼 `.cmd`를 직접 호출하거나, 사용자가 판단해서 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`로 풀 수 있습니다.
 - **`new-child` 워크트리 생성이 안 될 때**:
   - 빈 저장소(커밋 0개)에서는 분기할 `HEAD`가 없으므로 먼저 초기 커밋을 하나 만들어 두어야 합니다.
 - **`new-child` 워커 워크트리에 팀장 브랜치의 파일이 없을 때**:
   - 증상: 팀장이 자기 브랜치(예: `yuann/oche-lab`)에 스캐폴드·계약 파일을 커밋한 뒤 `--worktree new-child`로 워커를 띄웠는데, 워커가 "작업 트리에 `CONTRACT.md`/`package.json` 등이 없다"고 `ask`로 질문해 옵니다.
   - 원인: `new-child`는 이름과 달리 **팀장 워크트리의 `HEAD`가 아니라 저장소 기본 브랜치(`master`/`main`)에서 분기**합니다. 팀장 브랜치에만 있는 커밋은 워커 브랜치에 포함되지 않습니다. (Orca `1.4.296`에서 확인. `1.4.301`에서는 처음부터 `--base-branch`를 지정해 운영했으므로 지정하지 않았을 때의 동작은 다시 확인하지 않았습니다.)
   - 예방: 워커를 띄울 때 분기 기준을 명시합니다.
-    ```powershell
-    orca orchestration worker-start --environment local --worktree new-child --name <이름> `
+    ```zsh
+    "$ORCA" orchestration worker-start --environment local --worktree new-child --name <이름> \
       --base-branch <팀장 브랜치> --agent antigravity --spec-file <스펙 파일>
     ```
   - 이미 띄웠다면: 워커에게 작업 전 `git merge --ff-only <팀장 브랜치>`를 실행하라고 답변(`orca orchestration reply`)합니다. 워커 브랜치가 아직 기본 브랜치 그대로이면 fast-forward만 일어나므로 이력이 깨지지 않습니다.

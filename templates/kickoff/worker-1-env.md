@@ -4,7 +4,7 @@
 
 ## 할 일 (모두 읽기 전용 명령)
 1. 너의 워크트리에서 실행하고 결과(버전/경로, 실패 시 오류 첫 줄)를 기록한다. orca는 환경변수 ORCA_CLI_COMMAND가 있으면 그 경로로 실행한다.
-   - git --version, orca --version, claude --version, where.exe claude
+   - git --version, orca --version, claude --version, which claude
    - node --version, npm --version, pnpm --version
    - orca worktree current --json: displayName, branch, path, 부모 워크트리만 추린다.
 2. 이 저장소의 Orca setup 훅(orca repo list --json 의 hookSettings.scripts.setup)을 확인하고, 1번 결과로 보아 이 PC에서 성공할 수 있는지 판단한다. 실패한다면 원인과 해결안을 제안한다. 직접 고치지 않는다.
