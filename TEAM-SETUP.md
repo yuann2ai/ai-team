@@ -30,7 +30,7 @@ git --version; "$ORCA" --version; claude --version; claude auth status; which cl
 
 ## 2. 저장소 준비
 
-1. **GitHub 저장소 생성** — 소유 계정을 기억해 둡니다(예: `yuann2ai`). 공개(PUBLIC)라면 README의 로컬 경로·운영 방식이 공개된다는 점을 확인합니다.
+1. **GitHub 저장소 생성** — 소유 계정을 기억해 둡니다(예: `ParkJung-geun`). 공개(PUBLIC)라면 README의 로컬 경로·운영 방식이 공개된다는 점을 확인합니다.
 2. **로컬 저장소 + 초기 커밋** — `new-child` 워커는 커밋이 최소 1개 있어야 분기할 수 있습니다.
 3. **Orca에 저장소 등록 → 팀장 워크트리 생성 → 에이전트 Claude 선택.**
 4. **setup 훅 확인** — 훅이 이 Mac에서 실패하면 워커 시작 때마다 실패 터미널이 남습니다.

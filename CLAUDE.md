@@ -1,7 +1,7 @@
 # ai-team
 
 Orca 오케스트레이터-워커 팀 운영 가이드 저장소 (팀장 Claude + Antigravity 워커 4명, macOS).
-GitHub: https://github.com/yuann2ai/ai-team (`main`). 이전 기록은 `yuann-n3n/ai-team`에 있다.
+GitHub: https://github.com/ParkJung-geun/ai-team (`main`). 이전 기록은 `yuann-n3n/ai-team`에 있다.
 
 ## 문서 역할
 
