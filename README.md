@@ -130,6 +130,9 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
   - 작업 중 워커에 즉시 개입: `"$ORCA" orchestration send --to dispatch:<dispatch_id> --subject "..." --body "..." --interrupt`
   - 맥락 복구: `"$ORCA" orchestration brief --dispatch <dispatch_id>`(전체 지시서 재조회), `"$ORCA" orchestration inbox --terminal run:<run_id> --full`(팀장 메일함 이력 조회)
   - 프로세스 종료 불명확 시 강제 격리: `"$ORCA" orchestration worker-abandon --dispatch <dispatch_id>`(프로세스 조작 없이 Dispatch만 fence 처리)
+  - 워커가 권한 승인을 기다리면(`agentWait`) 사유와 함께 거절해 워커가 계속 진행하게 합니다: `"$ORCA" orchestration deny --dispatch <dispatch_id> --prompt <approval_id> --reason "<사유>"`. 승인은 사용자가 허용한 경우에만 합니다.
+  - 메시지 전달 방식: 기본값 `--delivery queue`는 워커의 현재 턴 뒤에 쌓입니다. `--delivery immediate`는 바쁘거나(busy) 보류(held)되었거나 이미 끝난 로컬 워커에는 즉시 거부합니다. 현재 턴을 멈추고 넣으려면 `--interrupt`를 씁니다.
+  - 워커의 진행 메모는 `"$ORCA" orchestration task-update --note "<내용>"`(긴 글은 `--note-file <path|->`)로 남깁니다. 상태 변경(`--status`)과 다릅니다.
 - Orca 하단 상태바에서 Claude / Antigravity / Copilot 사용량을 보며 잔여량에 따라 워커 에이전트를 분배합니다.
 
 ### 4) 결과 검수 및 정리
@@ -142,6 +145,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 
 ### 계정 구조와 확인·전환 명령
 - Orca에 Antigravity 계정을 여러 개 등록할 수 있지만 **활성 계정은 맥 전체에 하나**뿐이며, 다른 워크스페이스를 포함한 모든 `antigravity`(`agy`) 워커가 그 활성 계정을 함께 사용합니다. `worker-start`에는 계정을 고르는 옵션이 없습니다.
+- Antigravity 계정은 `"$ORCA" account add`로 추가할 수 없습니다(지원 제공자: `claude`·`codex`·`opencode`·`devin`). Orca 설정 → AI Provider Accounts에서 현재 `agy` 로그인을 저장해야 합니다. 저장 후 `account list`에 나타나며, 새 계정이 추가되면 Orca가 그 계정을 활성으로 바꿉니다.
 - **확인 및 전환 명령**:
   ```zsh
   # 활성 계정과 계정별 주간 사용량 확인
@@ -166,6 +170,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
   2. `"$ORCA" orchestration worker-stop --dispatch <id>`
   3. Task 상태가 아직 `failed`가 아니면 `"$ORCA" orchestration task-update --id <task_id> --status failed` 실행 (`--retry-of`는 `failed` 상태의 Task만 `--task`로 지정 가능)
   4. `"$ORCA" orchestration worker-start --environment local --task <task_id> --retry-of <dispatch_id>` *(같은 에이전트 재시도 시 `--agent` 생략 가능)*
+  - `--model`과 `--effort`를 둘 다 생략하면, 재시도 대상이 지원하는 경우 원래 값을 함께 이어받습니다.
 
 ---
 
