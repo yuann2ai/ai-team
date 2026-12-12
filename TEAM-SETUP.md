@@ -115,9 +115,11 @@ for n in gemini-1 gemini-2 gemini-3 gemini-4; do echo "== $n"; cat "$out/$n.out"
 - gemini-3에게 줄 암호는 팀장이 그 자리에서 정해 답하면 됩니다. 워커가 같은 문자열을 보고하는지만 봅니다.
 - gemini-4 후속 작업은 `send --to dispatch:<gemini-4 dispatch>`로 맡기고(README.md 하나만 수정·커밋, push 금지), 팀장이 diff를 읽은 뒤 `git merge --ff-only`로 병합합니다. 워커가 "다시 확인했다"고 쓴 문장이 실제로 확인한 것인지 꼭 봅니다.
 
-## 5. 계정 자동 전환 (macOS 미이전 — 보류)
+## 5. 계정 자동 전환 (macOS: Python 스크립트 + LaunchAgent)
 
-> **아직 설정하지 않습니다.** 원본 스크립트는 PowerShell이고 Windows 작업 스케줄러 전용입니다. macOS에서 돌리려면 스크립트 이전과 `launchd` 등록이 필요하며, 둘 다 PC 설정을 바꾸므로 사용자 확인 후 진행합니다.
+> 2026-12-12 맥 포팅 및 LaunchAgent 등록 완료 (사용자 승인). 세부 명령은 README 5절을 따릅니다.
+> - launchd는 `~/Downloads` 안의 스크립트를 실행하지 못하므로 `~/Library/Application Support/agy-rotate/`에 사본을 두고 씁니다. 저장소 스크립트를 고치면 사본도 갱신합니다.
+> - 최초 실행 전에 Orca 사용량 데이터가 있어야 합니다. 데이터가 없으면 `usage unavailable`로 끝나고 전환하지 않습니다.
 
 - 확인 방법(수동): `"$ORCA" account list --json`에서 `result.antigravity.activeAccountId`와 계정별 `usedPercent`를 봅니다.
 - 수동 전환: `"$ORCA" account select --agent antigravity --account <id|email>`.
@@ -176,5 +178,5 @@ git push -f origin HEAD:main                                               # 사
 - [x] 사전 점검 통과 (1절) — 2026-12-12 이 Mac
 - [x] 초기 커밋(또는 `git clone`), Orca 등록, setup 훅 확인 (2절·2-A절)
 - [x] 워커 4명 시작, 킥오프 4종 통과 (4절) — 2026-12-12
-- [ ] 계정 자동 전환 (5절) — 보류 (맥 미이전)
-- [ ] GitHub 첫 푸시 (6절) — `mac-port`는 `fork`(ParkJung-geun/ai-team)에 push됨. `main`은 아직 push하지 않았고 `git status -sb`의 `origin/main` 추적도 아직 없음
+- [x] 계정 자동 전환 (5절) — 맥 포팅 및 LaunchAgent 등록 (2026-12-12)
+- [x] GitHub 첫 푸시 (6절) — `mac-port`와 `main` 모두 `fork`(ParkJung-geun/ai-team)에 push됨. `main`은 `origin/main`을 추적함

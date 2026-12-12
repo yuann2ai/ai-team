@@ -8,7 +8,7 @@ GitHub: https://github.com/ParkJung-geun/ai-team (`main`). 이전 기록은 `yua
 - `README.md` — 명령과 개념의 **기준 문서**. 운영 방식이 바뀌면 여기부터 고친다.
 - `TEAM-SETUP.md` — 새 PC·새 프로젝트에서 팀을 잡는 **순서와 실제로 겪은 함정**. 진행은 이 순서를 따른다.
 - `templates/kickoff/` — 킥오프 워커 4명 지시서 (`{{NAME}}`, `{{LEAD_WORKSPACE}}`, `{{LEAD_PATH}}` 치환).
-- `tools/agy-account-rotate.ps1` — Antigravity 계정 자동 전환 (README 5절).
+- `tools/agy-account-rotate.py` — Antigravity 계정 자동 전환 (macOS, README 5절). 원본 `tools/agy-account-rotate.ps1`은 Windows 참고용.
 
 ## 세션 규칙
 
@@ -25,6 +25,6 @@ GitHub: https://github.com/ParkJung-geun/ai-team (`main`). 이전 기록은 `yua
 - Orca `1.4.306`. `orca agent installed`에는 `claude`·`gemini`·`antigravity`가 있다 (2026-12-12 확인).
 - `claude`는 `~/.local/bin/claude` 래퍼로 실행된다 (README 2절). `claude --version`이 동작한다.
 - Orca에 등록했다 (2026-12-12, 경로 `~/Downloads/ai-team`, setup 훅 비어 있음).
-- 킥오프 4종은 2026-12-12에 실행해 모두 통과했다 (gemini-1 환경, gemini-2 격리, gemini-3 ask/reply, gemini-4 README 대조). 워커는 모두 세션을 닫았다. 워크트리 폴더(`gemini-1-2`~`gemini-4`)는 남아 있다.
-- 계정 자동 전환(macOS 미이전)은 아직 실행하지 않았다. 옮기고 등록하기 전에 사용자 확인이 필요하다.
-- `tools/agy-account-rotate.ps1`은 Windows 전용이라 macOS에서 실행하지 않는다.
+- 킥오프 4종은 2026-12-12에 실행해 모두 통과했다 (gemini-1 환경, gemini-2 격리, gemini-3 ask/reply, gemini-4 README 대조). 워커는 모두 세션을 닫았고, 킥오프 워크트리는 2026-12-12에 정리했다. `--repo path:<팀장 워크트리>` 선택자는 실제 워커로 검증했다.
+- 계정 자동 전환은 맥용 `tools/agy-account-rotate.py`를 LaunchAgent `com.orca.agy-account-rotate`(10분 간격, 임계값 70)로 등록했다 (2026-12-12). launchd용 사본은 `~/Library/Application Support/agy-rotate/`에 있으며, 저장소 스크립트를 고치면 사본도 갱신한다.
+- `tools/agy-account-rotate.ps1`은 Windows 참고용이며 실행하지 않는다.

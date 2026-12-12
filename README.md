@@ -4,7 +4,7 @@ macOS에서 **Orca (`1.4.306` 기준)**를 이용해 **팀장(Orchestrator) 1명
 
 > **이 저장소의 README가 팀 운영 기준 문서입니다.** 새 프로젝트에서 팀을 처음부터 잡을 때는 [TEAM-SETUP.md](TEAM-SETUP.md)의 순서와 [`templates/kickoff/`](templates/kickoff/) 지시서 템플릿을 사용하세요.
 
-> Windows 전용 부분(PowerShell, `C:\Users\...` 경로, Windows 작업 스케줄러, `.ps1` 스크립트)은 macOS 대응 방법으로 바꿨습니다. 계정 자동 전환 스크립트(`agy-account-rotate.ps1`)는 아직 macOS로 옮기지 않았습니다 (5절).
+> Windows 전용 부분(PowerShell, `C:\Users\...` 경로, Windows 작업 스케줄러, `.ps1` 스크립트)은 macOS 대응 방법으로 바꿨습니다. 계정 자동 전환은 맥용 Python 스크립트와 LaunchAgent로 옮겼습니다 (5절).
 
 ---
 
@@ -158,8 +158,12 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
   - `--account`에는 `id`, `email`, `label` 중 하나를 씁니다. 같은 이메일이 여러 계정에 있으면 거부되므로 `id`를 씁니다. Antigravity는 `system`(시스템 기본값)을 지원하지 않습니다.
 - **주의 (2026-12-08 실측, Windows PC)**: 사용량 표시가 늦게 갱신됩니다. 화면에 `83%`로 보이던 계정이 실제로는 한도에 걸려 워커가 멈춘 사례(`"Individual quota reached"`)가 있어 전환 기준을 낮게(`70%`) 잡으며, 대기 계정의 사용량 수치는 몇 시간 전 값일 수 있습니다.
 
-### 자동 전환 (Windows 스크립트 — macOS 미이전)
-- 원본 저장소의 `tools/agy-account-rotate.ps1`은 **PowerShell 스크립트**이고 Windows 작업 스케줄러를 전제로 합니다. **macOS에서는 아직 실행하지 않습니다.** macOS로 옮길지는 별도로 결정합니다.
+### 자동 전환 (macOS: `tools/agy-account-rotate.py` + LaunchAgent)
+- 맥용 스크립트는 `tools/agy-account-rotate.py`(Python 3, 표준 라이브러리만 사용)입니다. Windows 원본 `agy-account-rotate.ps1`과 같은 동작·로그 형식·종료 코드(0/1/2)를 따릅니다.
+- **launchd는 `~/Downloads` 안의 파일을 읽지 못합니다**(macOS 파일 접근 보호, `Operation not permitted`). 그래서 등록용 사본을 `~/Library/Application Support/agy-rotate/agy-account-rotate.py`에 두고 plist가 그 사본을 실행합니다. 저장소 스크립트를 고치면 이 사본도 다시 복사해야 합니다.
+- 등록: `~/Library/LaunchAgents/com.orca.agy-account-rotate.plist` (`StartInterval` 600초, `--threshold 70`). 확인: `launchctl print gui/$(id -u)/com.orca.agy-account-rotate`, 로그: `~/Library/Application Support/agy-rotate/rotate.log`.
+- 드라이런 시험: `python3 -I tools/agy-account-rotate.py --dry-run --threshold 70 --log-path "$TMPDIR/test.log"`.
+- 2026-12-12 등록 완료. 계정이 하나뿐이라 실제 전환은 일어나지 않고 `decision=ok`만 남습니다.
 - **동작 (원본 스크립트 기준)**: 활성 계정 사용량(`weekly`와 `buckets` 중 최댓값)이 `-Threshold` 이상이면, 기준 미만인 계정 중 가장 낮은 계정으로 전환하고 전환 여부를 다시 확인합니다. 후보가 없으면 전환하지 않고 경고(종료 코드 `2`)합니다.
 - macOS에서 같은 주기로 돌리려면 `launchd`(LaunchAgent)를 쓸 수 있습니다. 전환은 계정 설정을 바꾸므로 **등록 전에 사용자 확인을 받습니다.**
 
