@@ -3,7 +3,7 @@
 새 프로젝트에서 이 팀 구조를 처음부터 다시 잡을 때 따라 하는 순서입니다. 명령과 개념 설명은 [README.md](README.md)가 기준이고, 이 문서는 **순서·복사해 쓸 명령·실제로 겪은 함정**만 모았습니다. 원래 Windows용 문서를 macOS(zsh)로 옮긴 버전입니다.
 
 - 팀장: `claude` (Orca 워크스페이스 하나, 직접 코드 수정은 최소화)
-- 워커: `antigravity` 4명 (`gemini-1` ~ `gemini-4`, 각자 child 워크트리). 이 Mac에서는 `antigravity`가 아직 설치되어 있지 않으므로 6절 참고
+- 워커: `antigravity` 4명 (`gemini-1` ~ `gemini-4`, 각자 child 워크트리). 이 Mac에서는 `antigravity`가 설치되어 목록에 있음 (2026-12-12 확인)
 - 킥오프 지시서 템플릿: [`templates/kickoff/`](templates/kickoff/)
 - 계정 자동 전환: 원본은 Windows 스크립트(`tools/agy-account-rotate.ps1`)이며 macOS 미이전 (README 5절)
 
@@ -25,8 +25,8 @@ git --version; "$ORCA" --version; claude --version; claude auth status; which cl
 "$ORCA" agent installed --json   # 워커로 쓸 에이전트가 목록에 있어야 함
 ```
 
-- 2026-12-12 이 Mac(Orca `1.4.306`) 점검 결과: `orca`·`git`은 정상, `claude`는 PATH에 없음(README 2절 래퍼 필요), `node`·`pnpm`은 미설치, `agent installed`에는 `claude`만 있음.
-- 이 팀의 "Gemini 워커"는 `--agent antigravity`입니다. 목록에 `antigravity`가 없으면 워커는 `claude`로 대신 띄우거나, Orca 설정에서 `antigravity`를 활성화한 뒤 다시 확인합니다.
+- 2026-12-12 이 Mac(Orca `1.4.306`) 점검 결과: `orca`·`git`·`node`(v26)·`claude`(`~/.local/bin/claude` 래퍼) 정상, `pnpm`은 미설치, `agent installed`에는 `claude`·`gemini`·`antigravity`가 있음.
+- 이 팀의 "Gemini 워커"는 `--agent antigravity`입니다. 목록에서 빠지면 Orca 설정(Settings → Agents)에서 `antigravity`를 활성화한 뒤 다시 확인합니다.
 
 ## 2. 저장소 준비
 
@@ -86,7 +86,7 @@ plan=( gemini-1 worker-1-env.md  gemini-2 worker-2-isolation.md \
 for n in gemini-1 gemini-2 gemini-3 gemini-4; do
   sed -e "s|{{NAME}}|$n|g" -e "s|{{LEAD_WORKSPACE}}|$leadName|g" -e "s|{{LEAD_PATH}}|$lead|g" \
     "$lead/templates/kickoff/${plan[$n]}" > "$out/$n.md"
-  "$ORCA" orchestration worker-start --environment local --spec-file "$out/$n.md" \
+  "$ORCA" orchestration worker-start --environment local --repo "path:$lead" --spec-file "$out/$n.md" \
     --worktree new-child --name "$n" --base-branch "$base" --agent antigravity --setup skip \
     > "$out/$n.out" 2> "$out/$n.err" &
 done
@@ -95,10 +95,13 @@ for n in gemini-1 gemini-2 gemini-3 gemini-4; do echo "== $n"; cat "$out/$n.out"
 ```
 
 - 4명을 백그라운드(`&`)로 동시에 띄우고 `wait`로 끝을 기다립니다. 종료 코드를 따로 보려면 각 줄 뒤에 `$!`를 기록합니다.
-- 이 Mac에서 `antigravity`가 없으면 `--agent antigravity`를 설치된 에이전트 ID(예: `claude`)로 바꿉니다.
+- `antigravity`가 `agent installed` 목록에서 빠져 있을 때만 설치된 에이전트 ID(예: `claude`)로 바꿉니다.
 - setup 훅이 정상인 저장소라면 `--setup skip`을 빼도 됩니다.
 - receipt의 `dispatchId`를 적어 둡니다. 이후 작업은 같은 워커에게 `"$ORCA" orchestration send --to dispatch:<id> --subject ... --body-file <파일>`로 이어서 맡깁니다.
 - 실패한 start는 다시 실행하지 말고 `"$ORCA" orchestration worker-list --environment local`로 먼저 상태를 확인합니다.
+- **`--repo path:<팀장 워크트리>`를 꼭 넣습니다** (2026-12-12 실제로 겪음). 팀장 세션이 `~` 같은 폴더 프로젝트에서 열려 있으면 `Folder projects cannot create orchestration worktrees`로 4명 모두 실패합니다.
+- **워커 시작 전에 `agy`로 Antigravity에 로그인합니다** (맥 터미널에서 직접). 로그인이 없으면 `isn't signed in`으로 실패하며, 이 로그인은 에이전트가 대신할 수 없습니다.
+- 워커를 여러 번 띄우면 같은 이름의 워크트리가 남아 있을 때 Orca가 `gemini-1-2`처럼 이름을 바꿉니다. 시험 뒤에는 `worker-list`와 `git worktree list`로 남은 워크트리를 확인합니다.
 
 ### 킥오프 통과 기준
 

@@ -18,7 +18,7 @@ macOS에서 **Orca (`1.4.306` 기준)**를 이용해 **팀장(Orchestrator) 1명
 
 - `orca orchestration worker-start --help`에 안내된 `--agent` ID 예시:
   `claude`, `codex`, `copilot`, `cursor`, `antigravity`, `dsh`, `muse`, `zcode`, `opencode`, `opencode2`
-  *(이 목록은 예시입니다. 실제 사용 가능한 ID는 `$ORCA_CLI_COMMAND agent installed --json`으로 확인하고, **Settings → Agents**에서 꺼 둔 에이전트는 목록에서 빠집니다.)*
+  *(이 목록은 예시입니다. 실제 사용 가능한 ID는 `"$ORCA" agent installed --json`으로 확인하고(`ORCA` 변수는 2절 참고), **Settings → Agents**에서 꺼 둔 에이전트는 목록에서 빠집니다.)*
 - **확인 (이 Mac, 2026-12-12)**: `"$ORCA" agent installed --json`에는 `claude`(기본), `gemini`, `antigravity`가 나옵니다. 따라서 `--agent antigravity` 워커를 바로 띄울 수 있습니다. 설치 목록은 PC와 설정에 따라 달라질 수 있으므로 워커를 띄우기 전에 다시 확인합니다.
 - **참고**: 이 팀에서 부르는 "Gemini 워커"(`gemini-1`~`4`)는 **`--agent antigravity`**로 띄우는 워커를 가리킵니다. 별개의 `--agent gemini`(Gemini CLI) ID는 이 팀에서 사용하지 않습니다.
 
@@ -114,8 +114,8 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 ```
 
 ### 3) 병렬 모니터링 및 응답
-- 팀장이 `"$ORCA" orchestration worker-start --environment local --worktree new-child --name <이름> --agent <에이전트> --spec "..."`를 실행하면 각 워커가 독립 워크트리에서 동시에 작업합니다. *(Orca `1.4.301`에서도 `--name`을 생략하면 Orca가 워크트리 이름을 자동으로 정해 줍니다.)*
-- 여러 줄 지시문을 넘길 때는 지시문을 파일로 작성한 뒤 `--spec` 대신 `--spec-file <경로>`로 넘기고, `orca orchestration reply` / `orca orchestration send`의 여러 줄 본문도 파일로 작성해 `--body-file <경로>`로 넘깁니다. heredoc(`<<`, `<<<`)은 셸이 멈출 수 있으므로 사용하지 마세요.
+- 팀장이 `"$ORCA" orchestration worker-start --environment local --repo path:<팀장 워크트리 경로> --worktree new-child --name <이름> --agent <에이전트> --spec "..."`를 실행하면 각 워커가 독립 워크트리에서 동시에 작업합니다. *(Orca `1.4.306`에서도 `--name`을 생략하면 Orca가 워크트리 이름을 자동으로 정해 줍니다.)* `--repo`는 세션이 폴더 프로젝트(예: `~`)에서 시작됐을 때 필요합니다 (6절 참고).
+- 여러 줄 지시문을 넘길 때는 지시문을 파일로 작성한 뒤 `--spec` 대신 `--spec-file <경로|->`로 넘기고, `orca orchestration reply` / `orca orchestration send`의 여러 줄 본문도 파일로 작성해 `--body-file <경로|->`로 넘깁니다(`-`는 stdin). heredoc(`<<`, `<<<`)은 셸이 멈출 수 있으므로 사용하지 마세요.
 - 워커가 진행 중 팀장에게 질문(`ask`)을 보내면 팀장이 `"$ORCA" orchestration reply --id <message_id> --body "..."`로 답변합니다.
 - 주요 상태 조회 명령:
   ```zsh
@@ -134,7 +134,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 
 ### 4) 결과 검수 및 정리
 - 워커가 완료되면 각 워크트리의 Diff와 테스트 결과를 확인하고, 통과한 변경만 메인 작업 브랜치로 병합·커밋합니다.
-- `--worktree current` 등 기존 워크트리 워커는 `--keep-open`을 주지 않으면 `worker_done` 수락 후 약 2분 뒤 자동 release가 예약됩니다(`autoReleaseAt`이 `worker-show`·`worker-list`에 표시되며, chat 워커도 동일하게 적용). 계속 열어두려면 `--keep-open` 또는 `"$ORCA" orchestration worker-keep-open --dispatch <dispatch_id>`를 사용합니다. `new-child`/`new-top-level` 워커는 receipt에 `keepOpenByDefault`가 있을 때 열린 채 남습니다. 자동 해제 전에 더 빨리 닫거나 `worker-keep-open`을 해제하려면 `"$ORCA" orchestration worker-release --dispatch <dispatch_id>`를 사용합니다.
+- `--worktree current` 등 기존 워크트리 워커는 `--keep-open`을 주지 않으면 `worker_done` 수락 후 약 2분 뒤 자동 release가 예약됩니다(`autoReleaseAt`이 `worker-show`·`worker-list`에 표시되며, chat 워커도 동일하게 적용). 계속 열어두려면 `--keep-open` 또는 `"$ORCA" orchestration worker-keep-open --dispatch <dispatch_id>`를 사용합니다. `worker-keep-open`은 보고 전의 실행 중(active) 워커에도 쓸 수 있습니다. `new-child`/`new-top-level` 워커는 receipt에 `keepOpenByDefault`가 있을 때만 열린 채 남고, 없으면 `--keep-open`을 주지 않은 한 같은 방식으로 자동 release됩니다. 자동 해제 전에 더 빨리 닫거나 `worker-keep-open`을 해제하려면 `"$ORCA" orchestration worker-release --dispatch <dispatch_id>`를 사용합니다.
 
 ---
 
@@ -149,8 +149,9 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
   "$ORCA" account list --json
 
   # 여유 계정으로 전환 (이후 새로 뜨는 에이전트부터 적용)
-  "$ORCA" account select --agent antigravity --account <id|email>
+  "$ORCA" account select --agent antigravity --account <id|email|label>
   ```
+  - `--account`에는 `id`, `email`, `label` 중 하나를 씁니다. 같은 이메일이 여러 계정에 있으면 거부되므로 `id`를 씁니다. Antigravity는 `system`(시스템 기본값)을 지원하지 않습니다.
 - **주의 (2026-12-08 실측, Windows PC)**: 사용량 표시가 늦게 갱신됩니다. 화면에 `83%`로 보이던 계정이 실제로는 한도에 걸려 워커가 멈춘 사례(`"Individual quota reached"`)가 있어 전환 기준을 낮게(`70%`) 잡으며, 대기 계정의 사용량 수치는 몇 시간 전 값일 수 있습니다.
 
 ### 자동 전환 (Windows 스크립트 — macOS 미이전)
@@ -161,7 +162,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 ### 맥락 유지와 한도 초과 시 복구 순서
 - **맥락**: 대기 중인 워커에 새 일을 줄 때 활성 계정이 바뀌어 있어도 이전 대화 맥락은 유지됐습니다(`gemini-2` 시험). 하지만 작업 도중 한도에 걸려 `worker-stop` 후 `--retry-of`로 다시 시작하면 지시서와 작업 공간 파일만 남고 대화 맥락은 사라지므로, 워커 지시서에 **"단계마다 커밋"**을 넣습니다.
 - **한도에 걸렸을 때 복구 순서**:
-  1. `"$ORCA" account select --agent antigravity --account <id|email>`로 여유 계정 선택
+  1. `"$ORCA" account select --agent antigravity --account <id|email|label>`로 여유 계정 선택
   2. `"$ORCA" orchestration worker-stop --dispatch <id>`
   3. Task 상태가 아직 `failed`가 아니면 `"$ORCA" orchestration task-update --id <task_id> --status failed` 실행 (`--retry-of`는 `failed` 상태의 Task만 `--task`로 지정 가능)
   4. `"$ORCA" orchestration worker-start --environment local --task <task_id> --retry-of <dispatch_id>` *(같은 에이전트 재시도 시 `--agent` 생략 가능)*
@@ -175,6 +176,12 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
   - `which claude`가 `~/.local/bin/claude`를 가리켜야 합니다.
 - **새 워크트리에 `.env`나 `node_modules`가 없을 때**:
   - Git Worktree는 추적되지 않은(`.gitignore`) 파일을 복사하지 않습니다. **Settings → Repository → Hooks**에 워크트리 생성 후 `.env` 복사나 패키지 설치 명령이 자동 실행되도록 등록해 두면 매번 수동 세팅할 필요가 없습니다.
+- **`Folder projects cannot create orchestration worktrees`로 워커 시작이 실패할 때**:
+  - 팀장 세션이 폴더 프로젝트(예: `~`, `/Users/<이름>`)에서 시작되면 `worker-start`가 저장소를 고르지 못합니다.
+  - 해결: `--repo path:<팀장 워크트리 경로>`(또는 `--repo id:<repo-id>`)를 명시합니다. `orca repo list --json`에서 id를 확인할 수 있습니다.
+- **Antigravity 워커가 `isn't signed in`으로 실패할 때**:
+  - 맥 터미널에서 `agy`를 실행해 로그인한 뒤 워커를 다시 시작합니다. 이 로그인은 에이전트가 대신할 수 없습니다.
+  - 실패한 dispatch는 `"$ORCA" orchestration worker-release --dispatch <id>`로 닫습니다. 실패 워커의 워크트리는 릴리스 때 함께 정리됩니다.
 - **새 워크트리 생성 시 저장소 setup 훅이 실패할 때 (`--setup`)**:
   - 새 워크트리(`new-child`, `new-top-level`)는 `--setup`을 생략하면, 프로젝트 설정에서 setup을 꺼 두지 않은 한 저장소 setup 훅이 자동으로 실행됩니다.
   - 훅이 실패하는 저장소(예: `pnpm` 미설치 환경인데 훅이 `pnpm install`을 실행)에서는 `worker-start`에 `--setup skip`을 전달합니다.

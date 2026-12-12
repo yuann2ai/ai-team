@@ -22,8 +22,8 @@ GitHub: https://github.com/yuann2ai/ai-team (`main`). 이전 기록은 `yuann-n3
 ## 이 저장소 환경 (macOS, 2026-12-12 확인)
 
 - 원본은 Windows PC에서 운영했고, 이 Mac용 포팅은 `mac-port` 브랜치에서 진행했다.
-- Orca `1.4.306`. `orca agent installed`에는 `claude`만 있고 `antigravity`는 없다 → 워커는 `antigravity`를 활성화하기 전까지 설치된 에이전트로 띄운다.
-- `claude`는 PATH에 없다. README 2절의 `~/.local/bin/claude` 래퍼가 필요하다.
+- Orca `1.4.306`. `orca agent installed`에는 `claude`·`gemini`·`antigravity`가 있다 (2026-12-12 확인).
+- `claude`는 `~/.local/bin/claude` 래퍼로 실행된다 (README 2절). `claude --version`이 동작한다.
 - Orca에 등록했다 (2026-12-12, 경로 `~/Downloads/ai-team`, setup 훅 비어 있음).
 - 킥오프 4종과 계정 자동 전환(macOS 미이전)은 아직 실행하지 않았다. 실행 전 사용자 확인이 필요하다.
 - `tools/agy-account-rotate.ps1`은 Windows 전용이라 macOS에서 실행하지 않는다.
