@@ -173,8 +173,8 @@ git push -f origin HEAD:main                                               # 사
 
 ## 체크리스트
 
-- [ ] 사전 점검 통과 (1절)
-- [ ] 초기 커밋(또는 `git clone`), Orca 등록, setup 훅 확인 (2절·2-A절)
-- [ ] 워커 4명 시작, 킥오프 4종 통과 (4절) — 사용자 확인 후
-- [ ] 계정 자동 전환 (5절) — 보류
-- [ ] GitHub 첫 푸시, `git status -sb`가 `origin/main` 추적 (6절) — 사용자 확인 후
+- [x] 사전 점검 통과 (1절) — 2026-12-12 이 Mac
+- [x] 초기 커밋(또는 `git clone`), Orca 등록, setup 훅 확인 (2절·2-A절)
+- [x] 워커 4명 시작, 킥오프 4종 통과 (4절) — 2026-12-12
+- [ ] 계정 자동 전환 (5절) — 보류 (맥 미이전)
+- [ ] GitHub 첫 푸시 (6절) — `mac-port`는 `fork`(ParkJung-geun/ai-team)에 push됨. `main`은 아직 push하지 않았고 `git status -sb`의 `origin/main` 추적도 아직 없음

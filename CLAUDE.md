@@ -25,5 +25,6 @@ GitHub: https://github.com/ParkJung-geun/ai-team (`main`). 이전 기록은 `yua
 - Orca `1.4.306`. `orca agent installed`에는 `claude`·`gemini`·`antigravity`가 있다 (2026-12-12 확인).
 - `claude`는 `~/.local/bin/claude` 래퍼로 실행된다 (README 2절). `claude --version`이 동작한다.
 - Orca에 등록했다 (2026-12-12, 경로 `~/Downloads/ai-team`, setup 훅 비어 있음).
-- 킥오프 4종과 계정 자동 전환(macOS 미이전)은 아직 실행하지 않았다. 실행 전 사용자 확인이 필요하다.
+- 킥오프 4종은 2026-12-12에 실행해 모두 통과했다 (gemini-1 환경, gemini-2 격리, gemini-3 ask/reply, gemini-4 README 대조). 워커는 모두 세션을 닫았다. 워크트리 폴더(`gemini-1-2`~`gemini-4`)는 남아 있다.
+- 계정 자동 전환(macOS 미이전)은 아직 실행하지 않았다. 옮기고 등록하기 전에 사용자 확인이 필요하다.
 - `tools/agy-account-rotate.ps1`은 Windows 전용이라 macOS에서 실행하지 않는다.
