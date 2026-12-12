@@ -5,7 +5,7 @@
 - 팀장: `claude` (Orca 워크스페이스 하나, 직접 코드 수정은 최소화)
 - 워커: `antigravity` 4명 (`gemini-1` ~ `gemini-4`, 각자 child 워크트리). 이 Mac에서는 `antigravity`가 설치되어 목록에 있음 (2026-12-12 확인)
 - 킥오프 지시서 템플릿: [`templates/kickoff/`](templates/kickoff/)
-- 계정 자동 전환: 원본은 Windows 스크립트(`tools/agy-account-rotate.ps1`)이며 macOS 미이전 (README 5절)
+- 계정 자동 전환: 맥용 `tools/agy-account-rotate.py` + LaunchAgent로 등록 완료 (README 5절)
 
 ---
 
@@ -168,7 +168,7 @@ git push -f origin HEAD:main                                               # 사
 2. **단계마다 커밋** — 워커가 한도에 걸려 `--retry-of`로 다시 시작하면 대화 맥락은 사라지고 지시서와 커밋만 남습니다.
 3. **파일 하나는 워커 하나** — 같은 파일을 여러 워커에게 나누면 충돌합니다.
 4. **`--base-branch <팀장 브랜치>`** — `new-child`는 기본 브랜치(master)에서 갈라집니다.
-5. **new-child 워커는 끝나도 열려 있음** — 더 안 쓸 워커는 `"$ORCA" orchestration worker-release --dispatch <id>`.
+5. **new-child 워커는 receipt의 `keptOpen`(또는 `keepOpenByDefault`)에 따라 끝나도 열려 있을 수 있음** — 2026-12-12 시험에서 receipt가 `keptOpen=true`로 나왔으니, 끝나면 더 안 쓰는 워커를 `"$ORCA" orchestration worker-release --dispatch <id>`로 닫습니다. 자동 해제 여부는 README 4절 기준.
 6. **계정 공유 주의** — 다른 워크스페이스의 팀장도 agy 워커를 띄우면 같은 계정을 나눠 씁니다. 한도에 걸리면 README 5절의 복구 순서를 따릅니다.
 7. **팀장이 검수** — 워커 보고를 받으면 diff를 직접 확인한 뒤 팀장 브랜치에 병합·푸시합니다.
 8. **README가 기준** — 운영 방식이 바뀌면 이 저장소의 README와 이 문서를 고칩니다.

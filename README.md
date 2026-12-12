@@ -164,7 +164,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 - 등록: `~/Library/LaunchAgents/com.orca.agy-account-rotate.plist` (`StartInterval` 600초, `--threshold 70`). 확인: `launchctl print gui/$(id -u)/com.orca.agy-account-rotate`, 로그: `~/Library/Application Support/agy-rotate/rotate.log`.
 - 드라이런 시험: `python3 -I tools/agy-account-rotate.py --dry-run --threshold 70 --log-path "$TMPDIR/test.log"`.
 - 2026-12-12 등록 완료. 계정이 하나뿐이라 실제 전환은 일어나지 않고 `decision=ok`만 남습니다.
-- **동작 (원본 스크립트 기준)**: 활성 계정 사용량(`weekly`와 `buckets` 중 최댓값)이 `-Threshold` 이상이면, 기준 미만인 계정 중 가장 낮은 계정으로 전환하고 전환 여부를 다시 확인합니다. 후보가 없으면 전환하지 않고 경고(종료 코드 `2`)합니다.
+- **동작 (원본 스크립트 기준)**: 활성 계정 사용량(`weekly`와 `buckets` 중 최댓값)이 임계값(`--threshold`) 이상이면, 기준 미만인 계정 중 가장 낮은 계정으로 전환하고 전환 여부를 다시 확인합니다. 후보가 없으면 전환하지 않고 경고(종료 코드 `2`)합니다.
 - macOS에서 같은 주기로 돌리려면 `launchd`(LaunchAgent)를 쓸 수 있습니다. 전환은 계정 설정을 바꾸므로 **등록 전에 사용자 확인을 받습니다.**
 
 ### 맥락 유지와 한도 초과 시 복구 순서
