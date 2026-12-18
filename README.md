@@ -1,6 +1,6 @@
 # Orca 오케스트레이터-워커 팀 운영 가이드 (Windows)
 
-Windows 10/11 환경에서 **Orca (`1.4.301` 기준)**를 이용해 **팀장(Orchestrator) 1명 + 워커(Worker) 여러 명**으로 팀을 구성하고 운영하는 실전 가이드입니다.
+Windows 10/11 환경에서 **Orca (`1.4.312` 기준)**를 이용해 **팀장(Orchestrator) 1명 + 워커(Worker) 여러 명**으로 팀을 구성하고 운영하는 실전 가이드입니다.
 
 > **이 저장소의 README가 팀 운영 기준 문서입니다.** 새 프로젝트에서 팀을 처음부터 잡을 때는 [TEAM-SETUP.md](TEAM-SETUP.md)의 순서와 [`templates/kickoff/`](templates/kickoff/) 지시서 템플릿을 사용하세요.
 
@@ -83,7 +83,7 @@ if ($parts -notcontains $binDir) {
    orca status --json
    orca worktree current --json
    ```
-   - `claude`가 Orca에서 **시스템 기본값(`~/.claude`)**으로 연결된 경우, `orca account list --json`에서는 `result.claude.activeAccountId`가 `null`이고 `systemDefaultHome`·`systemDefaultEmail`로 표시됩니다(별도 관리 계정을 추가하지 않았다면 `result.claude.accounts` 배열은 비어 있음). `claude auth status`와 Orca 사용량 패널에서 정상 동작합니다.
+   - `claude`가 Orca에서 **시스템 기본값(`~/.claude`)**으로 연결된 경우, `orca account list --json`의 `result.claude`에는 `accounts`(관리 계정을 추가하지 않았다면 빈 배열), `activeAccountId`(`null`), `activeAccountIdsByRuntime`만 있습니다. 시스템 기본값을 쓰는지는 텍스트 출력 `orca account list`의 `system  System default (active)` 줄로 확인합니다 (`1.4.312` 기준. 이전 버전 설명의 `systemDefaultHome`·`systemDefaultEmail` 필드는 `result.claude`에 없음). `claude auth status`와 Orca 사용량 패널에서 정상 동작합니다.
 
 ---
 
@@ -121,6 +121,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 ### 3) 병렬 모니터링 및 응답
 - 팀장이 `orca orchestration worker-start --environment local --worktree new-child --name <이름> --agent <에이전트> --spec "..."`를 실행하면 각 워커가 독립 워크트리에서 동시에 작업합니다. *(Orca `1.4.301`에서도 `--name`을 생략하면 Orca가 워크트리 이름을 자동으로 정해 줍니다.)*
 - 여러 줄 지시문을 넘길 때는 지시문을 파일로 작성한 뒤 `--spec` 대신 `--spec-file <경로>`로 넘기고, `orca orchestration reply` / `orca orchestration send`의 여러 줄 본문도 파일로 작성해 `--body-file <경로>`로 넘깁니다. heredoc(`<<`, `<<<`)은 셸이 멈출 수 있으므로 사용하지 마세요.
+- Windows PowerShell에서는 `@`나 쉼표가 들어간 값을 따옴표로 감쌉니다: `orca orchestration send --to "@all" ...`, `orca orchestration check --types "worker_done,escalation"` (`send --help`, `check --help`의 Notes).
 - 워커가 진행 중 팀장에게 질문(`ask`)을 보내면 팀장이 `orca orchestration reply --id <message_id> --body "..."`로 답변합니다.
 - 주요 상태 조회 명령:
   ```powershell
@@ -134,6 +135,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
   - 모델·추론 강도 지정: `orca orchestration worker-start ... --model <id> --effort <level>` (`orca agent models --agent <id> --json`으로 모델 ID 조회, `--effort`는 `--model`과 함께 사용)
   - 작업 중 워커에 즉시 개입: `orca orchestration send --to dispatch:<dispatch_id> --subject "..." --body "..." --interrupt`
   - 맥락 복구: `orca orchestration brief --dispatch <dispatch_id>`(전체 지시서 재조회), `orca orchestration inbox --terminal run:<run_id> --full`(팀장 메일함 이력 조회)
+  - 워커가 권한 승인 대기(`worker-show`의 `agentWait`, 팀장에게 escalation)일 때: `orca orchestration deny --dispatch <dispatch_id> --prompt <approval_id> --reason "..."`로 거절하면 워커는 그 동작 없이 계속 진행합니다. 허용은 `orca orchestration approve`(같은 인자)인데, 사용자가 Orca 설정에서 "Let coordinators approve worker permission prompts"를 켠 경우에만 받아들여집니다. `approval_id`는 escalation 메시지에 있습니다.
   - 프로세스 종료 불명확 시 강제 격리: `orca orchestration worker-abandon --dispatch <dispatch_id>`(프로세스 조작 없이 Dispatch만 fence 처리)
 - 하단 상태바에서 Claude / Antigravity / Copilot 사용량을 보며 잔여량에 따라 워커 에이전트를 분배합니다.
 
@@ -154,9 +156,12 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
   orca account list --json
 
   # 여유 계정으로 전환 (이후 새로 뜨는 에이전트부터 적용)
-  orca account select --agent antigravity --account <id|email>
+  orca account select --agent antigravity --account <id|email|label>
   ```
-- **주의 (2026-12-08 실측)**: 사용량 표시가 늦게 갱신됩니다. 화면에 `83%`로 보이던 계정이 실제로는 한도에 걸려 워커가 멈춘 사례(`"Individual quota reached"`)가 있어 전환 기준을 낮게(`70%`) 잡으며, 대기 계정의 사용량 수치는 몇 시간 전 값일 수 있습니다.
+- `--account`는 `orca account list`에 나오는 id, 이메일, 레이블을 받습니다. 같은 이메일로 등록된 계정이 여러 개면 이메일은 거부되므로 id를 줍니다. Claude·Codex 등과 달리 Antigravity에는 `system` 값이 없습니다 (`account select --help`).
+- **계정 등록**: Antigravity 계정은 `orca account add`가 아니라 **Orca Settings → AI Provider Accounts**에서 현재 `agy` 로그인을 저장해 추가합니다 (`account add --help`). 계정을 추가하려면 `agy`에서 그 계정으로 로그인한 뒤 저장합니다.
+- **계정을 등록하지 않은 상태**: `agy`로 로그인만 했으면 `result.antigravity.accounts`는 `[]`, `activeAccountId`는 `null`이고, 로그인 계정은 `result.antigravity.currentAccount.email`, 사용량은 `result.rateLimits.antigravity.weekly.usedPercent`(및 `buckets[]`)에 나옵니다. `rateLimits.antigravityAccounts`는 `[]`입니다. 전환할 계정이 없으므로 아래 자동 전환도 의미가 없습니다 (2026-12-17 `1.4.312` 실측).
+- **주의 (2026-12-08 실측)**: 사용량 표시가 늦게 갱신됩니다. 화면에 `83%`로 보이던 계정이 실제로는 한도에 걸려 워커가 멈춘 사례(`"Individual quota reached"`)가 있어 전환 기준을 낮게(`70%`) 잡으며, 대기 계정의 사용량 수치는 몇 시간 전 값일 수 있습니다. 2026-12-17에도 주간 `66%`로 보이던 단일 계정이 다음 작업을 받자마자 `Individual quota reached`(초기화까지 약 93시간)로 멈췄습니다.
 
 ### 자동 전환 (`agy-account-rotate.ps1`)
 - 이 저장소의 `<팀장 워크트리>\tools\agy-account-rotate.ps1`로 자동 전환을 수행합니다.
@@ -178,7 +183,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 ### 맥락 유지와 한도 초과 시 복구 순서
 - **맥락**: 대기 중인 워커에 새 일을 줄 때 활성 계정이 바뀌어 있어도 이전 대화 맥락은 유지됐습니다(`gemini-2` 시험). 하지만 작업 도중 한도에 걸려 `worker-stop` 후 `--retry-of`로 다시 시작하면 지시서와 작업 공간 파일만 남고 대화 맥락은 사라지므로, 워커 지시서에 **"단계마다 커밋"**을 넣습니다.
 - **한도에 걸렸을 때 복구 순서**:
-  1. `orca account select --agent antigravity --account <id|email>`로 여유 계정 선택
+  1. `orca account select --agent antigravity --account <id|email|label>`로 여유 계정 선택
   2. `orca orchestration worker-stop --dispatch <id>`
   3. Task 상태가 아직 `failed`가 아니면 `orca orchestration task-update --id <task_id> --status failed` 실행 (`--retry-of`는 `failed` 상태의 Task만 `--task`로 지정 가능)
   4. `orca orchestration worker-start --environment local --task <task_id> --retry-of <dispatch_id>` *(같은 에이전트 재시도 시 `--agent` 생략 가능)*

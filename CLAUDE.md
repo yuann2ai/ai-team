@@ -19,11 +19,15 @@ GitHub: https://github.com/yuann2ai/ai-team (`main`). 이전 기록은 `yuann-n3
 - 워커 킥오프(TEAM-SETUP 4절), 작업 스케줄러 등록(5절)처럼 사용량을 쓰거나 PC 설정을 바꾸는 일은 사용자에게 먼저 묻는다.
 - 새로 겪은 함정이나 바뀐 운영 방식은 `TEAM-SETUP.md`(필요하면 `README.md`)에 반드시 반영한다.
 
-## 이 저장소 환경 (2026-12-10 확인, PC: omen_yuann)
+## 이 저장소 환경 (2026-12-17 확인, PC: hp-yuann)
 
-- 독립 저장소로 받아 Orca에 등록: `C:\Users\omen_yuann\orca\projects\ai-team` (기본 브랜치 `main`, `origin/main` 추적).
-- Orca setup 훅은 비어 있음 → 워커 시작 때 `--setup skip`이 꼭 필요하지는 않다.
-- 팀장 워크트리 브랜치는 `main`이 아니므로 `new-child` 워커에는 `--base-branch <팀장 브랜치>`를 준다 (4절 스크립트가 자동으로 넣음).
-- README 5절의 스크립트 경로(`C:\Users\yuann2\...\n3n_claude\...`)는 원래 PC 기준이다. 이 PC에서는 `<팀장 워크트리>\tools\agy-account-rotate.ps1`.
-- 계정 자동 전환 작업 스케줄러 `Orca agy account rotate`는 2026-12-10에 등록했다 (10분마다, `-Threshold 70`, 스크립트는 이 팀장 워크트리의 `tools\agy-account-rotate.ps1`). 로그: `%LOCALAPPDATA%\agy-rotate\rotate.log`.
-- 킥오프 4종은 2026-12-10에 모두 통과했다. 워커 gemini-1~4는 release했고, 워크트리는 사용자 요청으로 남겨 두었다.
+- Orca 저장소 `ai-teams` (`C:\Users\hp-yuann\orca\projects\ai-teams`, 기본 브랜치 `master` = 빈 초기 커밋). 팀장 워크트리는 `C:\Users\hp-yuann\orca\workspaces\ai-teams\onboarding` (브랜치 `yuann/onboarding`, `origin/main` 추적). 원격 `origin` = `https://yuann2ai@github.com/yuann2ai/ai-team.git`.
+- 기본 브랜치가 `master`(빈 커밋)이므로 `new-child` 워커에는 반드시 `--base-branch yuann/onboarding`을 준다 (4절 스크립트가 자동으로 넣음).
+- Orca setup 훅은 비어 있음 → `--setup skip` 필요 없음.
+- 도구: Orca `1.4.312`, `agy` `1.5.32`, claude는 `%USERPROFILE%\.local\bin\claude.cmd` 래퍼(2026-12-17 등록). node·npm·pnpm은 설치되어 있지 않다.
+- Antigravity 계정은 Orca에 등록하지 않은 단일 로그인 상태다 (`accounts: []`). 계정이 하나뿐이라 계정 자동 전환 스케줄러는 등록하지 않았다. 계정을 추가하면 TEAM-SETUP 5절대로 DryRun 후 등록한다.
+- 킥오프 4종은 2026-12-17에 모두 통과했다 (gemini-1은 node 미설치만 기준과 다름). gemini-4 후속 README 수정은 Antigravity 한도(2026-12-21 22:10 KST 초기화)로 취소하고 팀장이 직접 했다. gemini-1~4 모두 release했고 워크트리는 남아 있다.
+
+## 이전 PC 환경 (2026-12-10, PC: omen_yuann) — 기록용
+
+- 독립 저장소 `C:\Users\omen_yuann\orca\projects\ai-team` (기본 브랜치 `main`). 계정 자동 전환 스케줄러를 10분마다 `-Threshold 70`으로 등록했고, 킥오프 4종을 통과했다.

@@ -19,7 +19,10 @@ orca agent installed --json   # antigravity 가 목록에 있어야 함
 
 - 2026-12-10 다른 PC(Orca `1.4.301`)에서도 위 점검이 그대로 통과했습니다. 그 PC의 `orca agent installed` 결과는 `claude`, `codex`, `antigravity`, `copilot`이었습니다. 목록은 PC마다 다르므로 `antigravity`가 있는지만 확인하면 됩니다.
 - 이 팀의 "Gemini 워커"는 `--agent antigravity`입니다. 목록에 `gemini`(Gemini CLI)가 없어도 상관없습니다.
+- 목록에 `antigravity`가 없으면 `agy` CLI를 설치합니다: `winget install --id Google.AntigravityCLI -e`. winget에는 비슷한 이름의 `Google.Antigravity`, `Google.AntigravityIDE`도 있지만 Orca 워커에 필요한 것은 CLI입니다. 설치 직후 PATH가 바뀌므로 새 터미널에서 `agy --version`을 확인합니다. 2026-12-17 hp-yuann PC에서 `1.5.32`를 설치했고, Orca를 다시 시작하지 않아도 `orca agent installed`에 바로 `antigravity`가 나왔습니다.
 - `where.exe claude`가 README 설명과 달리 npm의 `claude.cmd`나 `.local\bin\claude.exe`를 먼저 보여 줘도 `claude --version`이 나오면 통과입니다 (2026-12-10 omen_yuann PC).
+- `claude`가 아예 없으면 README 2절의 `claude.cmd` 래퍼를 등록합니다. 2026-12-17 hp-yuann PC에서는 Orca 런타임 폴더에 `2.1.341`과 더 새 버전이 함께 있었고, 래퍼는 가장 최근 폴더를 골라 `2.1.348`을 실행했습니다. 등록 직후 띄운 워커에서도 `where.exe claude`가 래퍼를 가리켰습니다.
+- node가 없어도 이 저장소(문서·PowerShell만, setup 훅 비어 있음)의 팀 운영에는 지장이 없습니다. 킥오프 gemini-1 기준의 "node 정상"만 빠지므로 조건부 통과로 봅니다 (2026-12-17 hp-yuann PC). Node 기반 프로젝트를 맡길 때 설치합니다.
 
 ## 2. 저장소 준비
 
@@ -49,6 +52,14 @@ orca repo add --path C:\Users\<사용자>\orca\projects\ai-team --json   # hookS
   - 그 브랜치를 `main`으로 이름만 바꾸면 Orca가 그것을 기본 브랜치로 보고, 다른 프로젝트 워커가 ai-team 코드에서 출발할 수 있습니다 (시험해 보지는 않았음).
 - 예전 방식으로 등록했던 공용 저장소(예: `claude_pjt`, 훅 `pnpm install`)가 Orca에 남아 있어도, 같은 GitHub 원격을 가리킬 뿐 새로 등록한 저장소의 워커에는 영향이 없습니다. 킥오프 gemini-1이 "같은 원격의 다른 저장소 훅은 실패한다"고 보고할 수 있으니 혼동하지 않습니다. 더 쓰지 않으면 Orca에서 지워도 됩니다.
 - 받은 뒤 Orca에서 이 저장소에 팀장 워크트리를 만들고 Claude를 고릅니다 (위 3번). 새 세션은 그 팀장 워크트리에서 엽니다.
+- **Orca에 빈 저장소를 먼저 만들어 둔 경우 (2026-12-17 hp-yuann PC)**: 기본 브랜치 `master`에 파일 없는 초기 커밋만 있고 원격이 없는 상태에서, 팀장 워크트리에 원격을 붙여 `main`을 받았습니다. 잃을 파일이 없을 때만 씁니다.
+  ```powershell
+  git remote add origin https://<소유계정>@github.com/<소유계정>/ai-team.git
+  git fetch origin
+  git reset --hard origin/main      # 팀장 브랜치에 빈 초기 커밋만 있을 때만
+  git branch -u origin/main
+  ```
+  이 경우 기본 브랜치는 빈 `master`로 남으므로 `--base-branch <팀장 브랜치>`를 빠뜨리면 워커가 빈 트리에서 시작합니다.
 
 ## 3. 팀장에게 첫 지시
 
@@ -104,6 +115,9 @@ Get-ChildItem $out -Filter *.out | ForEach-Object { "== $($_.Name)"; Get-Content
 | gemini-4 | README 대조 | 불일치 목록 → 팀장이 검수 후 README 수정을 후속 작업으로 맡김 |
 
 - **2026-12-10 omen_yuann PC (Orca `1.4.301`)**: 위 스크립트를 `--setup skip` 없이 실행해 4명 모두 시작, 4종 모두 통과했습니다.
+- **2026-12-17 hp-yuann PC (Orca `1.4.302` → 진행 중 `1.4.312`로 자동 업데이트)**: 같은 스크립트를 `--setup skip` 없이 실행해 4종 모두 통과했습니다 (gemini-1은 node 미설치로 조건부). gemini-4는 README와 1.4.312의 차이(기준 버전, `orca account list` 필드, `account select` 인자)를 찾아 후속 수정을 맡겼습니다. 그런데 후속 작업을 받자마자 Antigravity 한도(`Individual quota reached`, 초기화까지 약 93시간)에 걸렸고, 등록된 계정이 하나뿐이라 옮길 곳이 없었습니다. 사용자 결정으로 워커를 `worker-stop` → `task-update --status failed --result cancelled` → `worker-release`로 정리하고 팀장이 README를 직접 고쳤습니다.
+- **계정이 하나뿐이면 킥오프 4명만으로도 한도에 닿을 수 있습니다.** 킥오프 전에 주간 사용량(66%로 보였음)이 높으면 계정을 먼저 추가하거나, 후속 작업은 `--agent claude` 워커로 맡길 것을 고려합니다. 한도에 걸린 워커를 그대로 두면 Orca가 초기화 시각(`continuesAt`)에 알아서 이어 실행하므로, 다른 방법으로 끝낼 거라면 꼭 멈추고 Task를 failed로 바꿉니다.
+- 킥오프 중 팀장 워크트리에 커밋 안 된 변경이 있으면 gemini-2 보고의 "부모 워크트리 `git status`"에 그대로 나옵니다. 워커가 만든 변경으로 오해하지 말고 `git diff`로 내용을 먼저 봅니다.
 - gemini-3에게 줄 암호는 팀장이 그 자리에서 정해 답하면 됩니다. 워커가 같은 문자열을 보고하는지만 봅니다.
 - gemini-4 후속 작업은 `send --to dispatch:<gemini-4 dispatch>`로 맡기고(README.md 하나만 수정·커밋, push 금지), 팀장이 diff를 읽은 뒤 `git merge --ff-only yuann2ai/gemini-4`로 병합합니다. 워커가 "다시 확인했다"고 쓴 문장이 실제로 확인한 것인지 꼭 봅니다. 예: 시험하지 않은 동작을 "1.4.301에서도 동일"이라고 적은 것을 팀장이 고쳤습니다.
 
@@ -121,6 +135,7 @@ Get-Content "$env:LOCALAPPDATA\agy-rotate\rotate.log" -Tail 5          # 동작 
 - 시험할 때는 `-LogPath`를 임시 폴더로 주면 실제 로그(`%LOCALAPPDATA%\agy-rotate\rotate.log`)에 시험 기록이 섞이지 않습니다.
 - 정상이면 `decision=ok | detail=below threshold`처럼 한 줄이 나오고 종료 코드는 `0`입니다 (2026-12-10 확인: Antigravity 계정 4개 인식, 활성 계정 10%).
 - DryRun 사용량은 `weekly`와 `buckets` 중 큰 값이라 `orca account list`의 주간 사용량보다 높게 나올 수 있습니다 (2026-12-10 omen_yuann PC: 주간 10%, DryRun 33%).
+- **Orca에 Antigravity 계정을 등록하지 않았으면 등록하지 않습니다.** `agy`로 로그인만 한 상태에서는 `result.antigravity.accounts`가 `[]`, `activeAccountId`가 `null`이고, 사용량은 `result.rateLimits.antigravity.weekly.usedPercent`에만 나옵니다(`rateLimits.antigravityAccounts`는 `[]`). 옮겨 갈 계정이 없으므로 먼저 Orca Settings > AI Provider Accounts에서 계정을 저장·추가합니다. 2026-12-17 hp-yuann PC는 이 상태였고 킥오프 시점 주간 사용량이 이미 66%였습니다.
 - **다른 계정이 모두 한도 근처면 등록을 미룹니다.** 옮겨 갈 후보가 없어 스크립트는 경고(종료 코드 `2`)만 남깁니다. 2026-12-10 omen_yuann PC는 4개 중 3개가 99~100%라 DryRun만 하고 등록은 미뤘습니다.
 - **새 계정을 추가하면 Orca가 그 계정을 바로 활성 계정으로 바꿉니다.** 사용량이 아직 수집되지 않은 동안에는 DryRun이 `usage=null | decision=error | detail=active account usage unavailable`(종료 코드 `1`)로 끝나고 전환하지 않습니다 (2026-12-10 omen_yuann PC). 사용량이 `orca account list --json`에 잡힌 뒤 DryRun이 `decision=ok`가 되는지 다시 보고 스케줄러를 등록합니다.
   - 기다려도 안 잡히면 Orca 하단 사용량 패널에서 새로고침합니다. 바로 수집됐습니다(사용량 소모 없음). 패널의 숫자는 **남은 양**(`Weekly Limit Remaining`)이라, 패널 `97%`는 CLI·스크립트의 `usedPercent=3`과 같은 값입니다.
