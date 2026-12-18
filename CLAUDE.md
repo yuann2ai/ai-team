@@ -25,7 +25,7 @@ GitHub: https://github.com/yuann2ai/ai-team (`main`). 이전 기록은 `yuann-n3
 - 기본 브랜치가 `master`(빈 커밋)이므로 `new-child` 워커에는 반드시 `--base-branch yuann/onboarding`을 준다 (4절 스크립트가 자동으로 넣음).
 - Orca setup 훅은 비어 있음 → `--setup skip` 필요 없음.
 - 도구: Orca `1.4.312`, `agy` `1.5.32`, claude는 `%USERPROFILE%\.local\bin\claude.cmd` 래퍼(2026-12-17 등록). node·npm·pnpm은 설치되어 있지 않다.
-- Antigravity 계정은 Orca에 등록하지 않은 단일 로그인 상태다 (`accounts: []`). 계정이 하나뿐이라 계정 자동 전환 스케줄러는 등록하지 않았다. 계정을 추가하면 TEAM-SETUP 5절대로 DryRun 후 등록한다.
+- Antigravity 계정은 2026-12-19 기준 Orca에 4개 등록되어 있다 (`yuann2ai`(활성), `studyuann`, `bch4980`, `bch4981`). `yuann2ai`·`studyuann`은 2026-12-19에 Pro로 올려 한도가 늘었다. 계정 자동 전환 작업 스케줄러 `Orca agy account rotate`는 2026-12-19에 등록했다 (10분마다, `-Threshold 70`, 스크립트는 이 팀장 워크트리의 `tools\agy-account-rotate.ps1`, 로그 `%LOCALAPPDATA%\agy-rotate\rotate.log`). 팀장 워크트리를 지우거나 옮기면 다시 등록한다. 이후 스케줄러 변경·재등록은 사용자에게 먼저 묻는다.
 - 킥오프 4종은 2026-12-17에 모두 통과했다 (gemini-1은 node 미설치만 기준과 다름). gemini-4 후속 README 수정은 Antigravity 한도(2026-12-21 22:10 KST 초기화)로 취소하고 팀장이 직접 했다. gemini-1~4 모두 release했고 워크트리는 남아 있다.
 
 ## 이전 PC 환경 (2026-12-10, PC: omen_yuann) — 기록용
