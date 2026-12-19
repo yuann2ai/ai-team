@@ -181,31 +181,34 @@ git push -f origin HEAD:main                                              # 사�
 
 ## 7. 여러 PC로 지휘 구조 만들기 (2026-12-19 구성)
 
-main이 모든 sub에 직접 연결하고, 세미메인인 서브1(hp)도 sub마다 따로 연결해 main 대신 지휘할 수 있게 합니다. PC끼리는 Tailscale 주소의 `6768` 포트로 붙습니다.
+지휘하는 PC는 main과 준main(hp) 두 대입니다(main급). hp는 서브가 아니라 main 대신 지휘하는 자리입니다. main과 hp가 각각 모든 서브에 직접 연결하고, 서브(work·cctv, 이후 mac)는 일만 받습니다. PC끼리는 Tailscale 주소의 `6768` 포트로 붙습니다.
 
 ```mermaid
 flowchart TB
     main["<b>main · omen</b><br/>HP OMEN 16 노트북<br/>Ryzen AI 9 365 · RTX 5060 8GB · 31GB<br/>100.78.160.109"]
-    hp["<b>서브1 · hp (세미메인)</b><br/>HP Victus 16 노트북<br/>Ryzen 7 7840HS · RTX 4060 8GB · 31GB<br/>100.66.40.83"]
+    hp["<b>준main · hp</b><br/>HP Victus 16 노트북<br/>Ryzen 7 7840HS · RTX 4060 8GB · 31GB<br/>100.66.40.83"]
     work["<b>서브 · work</b><br/>ASUS 데스크톱<br/>Ryzen 9 5900X · RX 580 · 32GB<br/>100.104.182.50"]
     cctv["<b>서브 · cctv</b><br/>ASUS 데스크톱<br/>Ryzen 9 5900X · RTX 4070 SUPER 12GB · 32GB<br/>100.65.166.70"]
     mac["<b>서브 · mac</b><br/>(추후 등록)"]
 
-    main --> hp
+    subgraph lead["main급 (지휘)"]
+        direction LR
+        main <== 서로 연결 ==> hp
+    end
+
     main --> work
     main --> cctv
     main -.-> mac
     hp -. 대리 지휘 .-> work
     hp -. 대리 지휘 .-> cctv
     hp -.-> mac
-    hp -. 역연결 .-> main
 ```
 
-실선은 main에서 연결한 것, 점선은 hp에서 연결한 것입니다(mac은 예정). 2026-12-19에 양쪽 모두 `runtimeConnectionState: connected`를 확인했습니다.
+굵은 선은 main급 두 대가 서로 연결한 것, 실선은 main에서, 점선은 hp에서 서브로 연결한 것입니다(mac은 예정). 2026-12-19에 양쪽 모두 `runtimeConnectionState: connected`를 확인했습니다.
 
 ### 7-1. 자원표 (2026-12-19 조회)
 
-| | main · omen | 서브1 · hp | work | cctv |
+| | main · omen | 준main · hp | 서브 · work | 서브 · cctv |
 |---|---|---|---|---|
 | 기기 | HP OMEN 16 노트북 | HP Victus 16 노트북 | ASUS 데스크톱 | ASUS 데스크톱 |
 | CPU | Ryzen AI 9 365 (10C/20T) | Ryzen 7 7840HS (8C/16T) | Ryzen 9 5900X (12C/24T) | Ryzen 9 5900X (12C/24T) |
@@ -220,7 +223,7 @@ flowchart TB
 ### 7-2. 역할
 
 - **main · omen**: 전체 지휘, 문서·병합. 계정 자동 전환 스케줄러가 돈다.
-- **서브1 · hp (세미메인)**: main이 없을 때 work·cctv를 지휘. 노트북이라 절전·종료되면 대리 지휘가 끊기므로 전원 설정(절전 끄기)을 확인한다.
+- **준main · hp**: main급. main이 없을 때 서브(work·cctv)를 지휘하고, 서브로 일을 맡기지 않는다. 노트북이라 절전·종료되면 대리 지휘가 끊기므로 전원 설정(절전 끄기)을 확인한다.
 - **work**: 일반 코딩 워커. 에이전트 CLI가 가장 많이 깔려 있어 codex·gemini 워커도 돌릴 수 있다. CUDA가 없으므로 GPU 작업은 맡기지 않는다.
 - **cctv**: GPU·대용량 작업(로컬 모델, 영상, 데이터). 디스크가 가장 크다. 코딩 워커로 쓰려면 먼저 git·node를 설치해야 한다.
 
