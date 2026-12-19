@@ -144,6 +144,11 @@ Get-Content "$env:LOCALAPPDATA\agy-rotate\rotate.log" -Tail 5          # 동작 
   - 대기 계정 사용량은 마지막으로 그 계정을 쓴 시점 값입니다(`rateLimits.updatedAt`). 며칠 전 값이면 주간 한도가 이미 초기화됐을 수 있습니다.
 - **2026-12-10 omen_yuann PC 등록 완료**: 스크립트 경로는 팀장 워크트리(`...\workspaces\ai-team\on_boarding\tools\agy-account-rotate.ps1`)입니다. 등록 직후 `Start-ScheduledTask -TaskName 'Orca agy account rotate'`로 한 번 실행해 `LastTaskResult=0`과 실제 로그의 `decision=ok` 한 줄을 확인했습니다. 팀장 워크트리를 지우거나 옮기면 스케줄러가 스크립트를 찾지 못하므로 다시 등록합니다.
 - **Orca 앱이 꺼져 있으면 매 실행이 `decision=error | detail=account list failed`(종료 코드 `1`)로 남습니다.** 스크립트는 `orca account list`로 사용량을 읽는데, 그 명령이 실패하기 때문입니다. 계정은 바꾸지 않으므로 위험하지 않고, Orca를 다시 켜면 다음 실행부터 정상으로 돌아옵니다. 2026-12-10 omen_yuann PC에서는 14:01~17:31에 이 오류가 이어졌고, Orca가 17:40에 다시 시작된 뒤 정상으로 돌아왔습니다(그 사이 Orca가 꺼져 있었다고 추정). Orca를 다시 켠 직후 한 번은 `active account not found`가 날 수 있습니다.
+- **10분 간격 확인 사이에 사용량이 임계값을 건너뛰어 한도에 닿을 수 있습니다.** 2026-12-17 omen_yuann PC에서 워커 2명이 동시에 돌자 01:51 `usage=66%`(임계 70 미만)였다가 다음 확인 전에 주간 한도에 걸려 두 워커가 `Individual quota reached`로 멈췄습니다. 02:01 실행이 `usage=100% | decision=switch`로 n3n_sw 계정으로 바꿨고, Orca가 멈춘 두 워커를 같은 워크스페이스에서 이어서 실행해 둘 다 끝까지 완료했습니다(`--retry-of` 불필요). 워커 여러 명을 동시에 돌릴 때는 `-Threshold`를 더 낮추거나(예: 50), 멈춤 알림을 받으면 스크립트를 바로 한 번 실행하면 기다리는 시간이 줄어듭니다.
+  - **멈춤 직후 바로 실행해도 전환되지 않을 수 있습니다.** 같은 날 16:46에 한도 알림 직후 `Start-ScheduledTask`로 돌렸을 때는 Orca가 아직 예전 값(`usage=58%`)을 들고 있어 `decision=ok`였습니다. `orca account list --json`을 한 번 호출해 Antigravity `rateLimits.updatedAt`이 갱신되고 `usedPercent=100`이 된 것을 확인한 뒤 다시 실행하자 `decision=switch`가 됐습니다.
+  - **두 번째 멈춤 때는 Orca가 워커를 자동으로 이어 주지 않았습니다.** `orchestration send`가 `Queued ... delivery waits until a person continues the chat`로 대기했습니다. 그래서 `worker-stop`으로 멈춘 워커를 닫고, 같은 워크트리를 `--worktree path:<워크트리 경로>`로 지정해 "남은 일만" 적은 새 지시서로 워커를 다시 시작했습니다. 이미 커밋한 페이지는 지시서에 적어 다시 하지 않게 하고, 커밋 안 된 파일은 이어서 완성하게 했습니다.
+- **모든 계정이 임계값을 넘으면 전환할 곳이 없습니다.** 2026-12-17 18:01 omen_yuann PC에서 `decision=no-candidate | detail=모든 계정이 임계값 이상`이 나왔고(활성 studyuann 87%), 그 직후 시작한 워커 2명은 커밋 하나 없이 바로 `Individual quota reached`(초기화까지 약 116시간)로 멈췄습니다. 새 배치를 시작하기 전에 로그 마지막 줄이 `no-candidate`인지 확인하고, 그렇다면 시작하지 말고 사용자에게 기다릴지·다른 에이전트로 돌릴지 먼저 묻습니다.
+- **Claude 워커로 바꿔 돌려도 5시간 사용 한도에 걸릴 수 있습니다.** 2026-12-17 저녁 Claude 워커 2명이 `You've hit your 5-hour limit · resets 11:10pm`으로 멈췄고, Orca가 `continuesAt` 시각에 같은 워커를 알아서 이어 가 다음 날 아침에 둘 다 끝났습니다. 이 알림만으로는 `worker-stop`이나 재시작을 할 필요가 없습니다. 해제 시각이 지났는데도 멈춰 있을 때만 다른 에이전트로 다시 돌립니다.
 - 작업 스케줄러 등록 여부는 `Get-ScheduledTask -TaskName 'Orca agy account rotate'`로 확인합니다. 아무것도 안 나오면 아직 등록되지 않은 것입니다.
 
 ## 6. GitHub 첫 푸시
@@ -173,6 +178,59 @@ git push -f origin HEAD:main                                              # 사�
 - 다른 브랜치에서 갈라진 브랜치를 그냥 `-f`로 올리면 그 브랜치의 이전 커밋까지 같이 올라갑니다. 기록을 하나로 시작하려면 위처럼 부모 없는 커밋을 만듭니다.
 - 받아 둔 zip 같은 참고 파일은 커밋하지 말고 `.gitignore`에 넣습니다.
 - `-f`는 GitHub 쪽 기록을 지웁니다. 옮겨 둔 저장소에 기록이 있는지 먼저 확인합니다.
+
+## 7. 여러 PC로 지휘 구조 만들기 (2026-12-19 구성)
+
+main이 모든 sub에 직접 연결하고, 세미메인인 서브1(hp)도 sub마다 따로 연결해 main 대신 지휘할 수 있게 합니다. PC끼리는 Tailscale 주소의 `6768` 포트로 붙습니다.
+
+```mermaid
+flowchart TB
+    main["<b>main · omen</b><br/>HP OMEN 16 노트북<br/>Ryzen AI 9 365 · RTX 5060 8GB · 31GB<br/>100.78.160.109"]
+    hp["<b>서브1 · hp (세미메인)</b><br/>HP Victus 16 노트북<br/>Ryzen 7 7840HS · RTX 4060 8GB · 31GB<br/>100.66.40.83"]
+    work["<b>서브 · work</b><br/>ASUS 데스크톱<br/>Ryzen 9 5900X · RX 580 · 32GB<br/>100.104.182.50"]
+    cctv["<b>서브 · cctv</b><br/>ASUS 데스크톱<br/>Ryzen 9 5900X · RTX 4070 SUPER 12GB · 32GB<br/>100.65.166.70"]
+    mac["<b>서브 · mac</b><br/>(추후 등록)"]
+
+    main --> hp
+    main --> work
+    main --> cctv
+    main -.-> mac
+    hp -. 대리 지휘 .-> work
+    hp -. 대리 지휘 .-> cctv
+    hp -.-> mac
+    hp -. 역연결 .-> main
+```
+
+실선은 main에서 연결한 것, 점선은 hp에서 연결한 것입니다(mac은 예정). 2026-12-19에 양쪽 모두 `runtimeConnectionState: connected`를 확인했습니다.
+
+### 7-1. 자원표 (2026-12-19 조회)
+
+| | main · omen | 서브1 · hp | work | cctv |
+|---|---|---|---|---|
+| 기기 | HP OMEN 16 노트북 | HP Victus 16 노트북 | ASUS 데스크톱 | ASUS 데스크톱 |
+| CPU | Ryzen AI 9 365 (10C/20T) | Ryzen 7 7840HS (8C/16T) | Ryzen 9 5900X (12C/24T) | Ryzen 9 5900X (12C/24T) |
+| RAM | 31GB | 31GB | 32GB | 32GB |
+| GPU | RTX 5060 Laptop 8GB | RTX 4060 Laptop 8GB | RX 580 (CUDA 없음) | RTX 4070 SUPER 12GB |
+| 디스크 남은 용량 | C 89 · D 1073 · G 85 GB | C 268 · D 1144 · G 255 GB | C 144 · D 372 · E 783 · G 137 GB | C 405 · D 1863 · E 1160 · G 1599 GB |
+| 에이전트 CLI | claude · codex · agy | claude · agy | claude · codex · gemini · agy | claude · agy |
+| 개발 도구 | node · git · gh · WSL(Ubuntu-24.04) | git · gh · WSL(Ubuntu-24.04) | node · git · gh · WSL(Ubuntu) | gh 만 (**git·node 없음**), WSL 배포판 없음 |
+| Antigravity 계정 | 6개 (활성 yuann2ai) | 4개 (활성 yuann2ai) | 6개 (활성 yuann@n3n) | 4개 (활성 yuann2ai) |
+| 기본 셸 | PowerShell | **cmd** | PowerShell(MSYS UCRT64) | PowerShell |
+
+### 7-2. 역할
+
+- **main · omen**: 전체 지휘, 문서·병합. 계정 자동 전환 스케줄러가 여기서 돈다.
+- **서브1 · hp (세미메인)**: main이 없을 때 work·cctv를 지휘. 노트북이라 절전·종료되면 대리 지휘가 끊기므로 전원 설정(절전 끄기)을 확인한다.
+- **work**: 일반 코딩 워커. 에이전트 CLI가 가장 많이 깔려 있어 codex·gemini 워커도 돌릴 수 있다. CUDA가 없으므로 GPU 작업은 맡기지 않는다.
+- **cctv**: GPU·대용량 작업(로컬 모델, 영상, 데이터). 디스크가 가장 크다. 코딩 워커로 쓰려면 먼저 git·node를 설치해야 한다.
+
+### 7-3. 겪은 함정
+
+- **Antigravity 계정은 일부러 모든 PC에 같은 구글 계정을 연동해 두었습니다.** yuann2ai·studyuann·bch4980·bch4981은 네 PC에 모두, n3n_sw·yuann@n3n은 main·work에 있습니다. 한도는 계정 단위라 PC를 늘려도 늘지 않고, 같은 계정을 여러 PC에서 동시에 활성으로 쓰면 한도에 더 빨리 닿습니다(2026-12-19 조회 때 main·hp·cctv가 모두 yuann2ai 활성).
+  - **운영 방침(2026-12-19 결정):** 서브(work·cctv)는 Pro 계정에 고정하고, main급(main·hp)은 남은 계정 중에서 자유롭게 바꿔 씁니다. 그러면 서브 워커와 main급 워커가 같은 계정 한도를 나눠 쓰지 않습니다.
+- **계정 자동 전환 스케줄러는 main에만 있습니다.** 다른 PC에서 워커를 돌릴 때 한도 전환은 그 PC에서 따로 해야 합니다. `orca account list`는 `--environment`로 다른 PC를 조회할 수 없습니다.
+- **페어링 목록은 PC마다 따로 저장됩니다.** `orca environment list --environment hp`는 거부되므로, hp의 연결은 hp에서 터미널을 열어 `orca environment list`로 확인합니다. 페어링 코드는 지휘하는 PC 하나에만 쓸 수 있으므로 새 sub는 main용·hp용 코드를 따로 만들어 각각 등록합니다(`tools/orca-pair-sub.ps1`).
+- **원격 조회는 `orca terminal create --environment <이름> --worktree path:<홈 폴더> --command ...`로 합니다.** 기본 셸이 PC마다 달라서(hp는 cmd) PowerShell 문법은 `powershell -NoProfile -EncodedCommand <base64>`로 감싸면 안전합니다. 다 쓴 터미널은 `orca terminal close`로 닫습니다.
 
 ---
 
