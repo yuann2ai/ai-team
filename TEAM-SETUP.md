@@ -227,7 +227,7 @@ flowchart TB
 ### 7-3. 겪은 함정
 
 - **Antigravity 계정은 일부러 모든 PC에 같은 구글 계정을 연동해 두었습니다.** yuann2ai·studyuann·bch4980·bch4981은 네 PC에 모두, n3n_sw·yuann@n3n은 main·work에 있습니다. 한도는 계정 단위라 PC를 늘려도 늘지 않고, 같은 계정을 여러 PC에서 동시에 활성으로 쓰면 한도에 더 빨리 닿습니다(2026-12-19 조회 때 main·hp·cctv가 모두 yuann2ai 활성).
-  - **운영 방침(2026-12-19 결정):** 서브(work·cctv)는 Pro 계정(2026-12-19 기준 `yuann2ai`, 5절 참고)에 고정하고, main급(main·hp)은 남은 계정 중에서 자유롭게 바꿔 씁니다. 그러면 서브 워커와 main급 워커가 같은 계정 한도를 나눠 쓰지 않습니다.
+  - **운영 방침(2026-12-19 결정):** 서브는 계정을 하나씩 고정하고(2026-12-19: work=`studyuann`, cctv=`yuann2ai`(Pro, 5절 참고). 두 PC에는 스케줄러가 없어 `orca account select`로 한 번 바꾸면 그대로 유지됨), main급(main·hp)은 남은 계정 중에서 자유롭게 바꿔 씁니다. 그러면 서브 워커와 main급 워커가 같은 계정 한도를 나눠 쓰지 않습니다.
 - **계정 자동 전환 스케줄러는 main과 hp에만 있습니다**(hp는 2026-12-19 등록). work·cctv에는 없으므로 그 PC의 계정은 자동으로 바뀌지 않습니다. 서브는 Pro 계정에 고정하는 방침이라 지금은 문제가 없습니다. `orca account list`는 `--environment`로 다른 PC를 조회할 수 없습니다.
 - **페어링 목록은 PC마다 따로 저장됩니다.** `orca environment list --environment hp`는 거부되므로, hp의 연결은 hp에서 터미널을 열어 `orca environment list`로 확인합니다. 페어링 코드는 지휘하는 PC 하나에만 쓸 수 있으므로 새 sub는 main용·hp용 코드를 따로 만들어 각각 등록합니다(`tools/orca-pair-sub.ps1`).
 - **원격 조회는 `orca terminal create --environment <이름> --worktree path:<홈 폴더> --command ...`로 합니다.** 기본 셸이 PC마다 달라서(hp는 cmd) PowerShell 문법은 `powershell -NoProfile -EncodedCommand <base64>`로 감싸면 안전합니다. 다 쓴 터미널은 `orca terminal close`로 닫습니다.
