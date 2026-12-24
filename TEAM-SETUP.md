@@ -138,6 +138,7 @@ Get-Content "$env:LOCALAPPDATA\agy-rotate\rotate.log" -Tail 5          # 동작 
   - **무료 계정에는 워커 기본 모델(`gemini-4-neon-high`)도 없습니다 (2026-12-23 omen_yuann PC).** Pro 계정의 5시간 한도가 차서 사용자가 무료 계정으로 바꾸자, 돌던 워커가 모두 `modelUnavailable`로 멈췄습니다. 이때 `orchestration send`로 재개하면 모델이 그대로라 다시 멈춥니다. 워커를 `worker-stop`한 뒤 같은 워크트리에 `--model gemini-helium-high`로 새 워커를 띄워 이어받게 합니다(쓰던 파일은 워크트리에 남음). Neon으로 계속하려면 Pro 계정의 초기화 시각을 기다립니다. 계정마다 쓸 수 있는 모델은 `agy models`로 확인합니다.
   - 워커 10명 안팎이 한 계정을 같이 쓰면 Pro의 5시간 한도도 약 35분 만에 찹니다. 여러 팀장 세션이 함께 돌릴 때는 워커 시작 시각을 나눕니다.
 - **스케줄러가 가리키는 워크트리가 없어지면 자동 전환은 조용히 멈춥니다 (2026-12-23 omen_yuann PC).** `on_boarding`이 17:09쯤 지워진 뒤 `LastTaskResult`가 `4294770688`이 되고 `rotate.log`에 새 줄이 생기지 않았습니다. 워크트리를 정리하기 전에 `(Get-ScheduledTask -TaskName 'Orca agy account rotate').Actions.Arguments`의 경로를 확인합니다. 2026-12-24에 지워질 일이 없는 기본 체크아웃 `C:\Users\omen_yuann\orca\projects\ai-team\tools\agy-account-rotate.ps1`로 다시 등록했습니다.
+- **Orca는 비활성 계정의 사용량을 새로 읽지 않습니다 (2026-12-24 omen_yuann PC).** Pro 계정 두 개의 5시간 한도가 이미 초기화됐는데도 16시간 전 값(100%)이 남아 있어 전환 후보에서 빠졌습니다. 그래서 스크립트는 `resetsAt`이 지난 한도를 0%로 봅니다. 다른 PC에서 같은 계정을 쓰고 있으면 실제 사용량은 더 높을 수 있고, 전환한 뒤 새로 읽은 값으로 다시 판단합니다.
 - 시험할 때는 `-LogPath`를 임시 폴더로 주면 실제 로그(`%LOCALAPPDATA%\agy-rotate\rotate.log`)에 시험 기록이 섞이지 않습니다.
 - 정상이면 `decision=ok | detail=below threshold`처럼 한 줄이 나오고 종료 코드는 `0`입니다 (2026-12-10 확인: Antigravity 계정 4개 인식, 활성 계정 10%).
 - DryRun 사용량은 `weekly`와 `buckets` 중 큰 값이라 `orca account list`의 주간 사용량보다 높게 나올 수 있습니다 (2026-12-10 omen_yuann PC: 주간 10%, DryRun 33%).

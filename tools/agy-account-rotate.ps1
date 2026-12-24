@@ -10,6 +10,7 @@
     Orca does not report the Antigravity plan (Plus/Pro), so plans are read from a local
     JSON file (default: %LOCALAPPDATA%\agy-rotate\plans.json), e.g. {"user@example.com": "pro"}.
     Accounts listed as "pro" use -ProThreshold; all others use -Threshold.
+    A limit window whose reset time has already passed counts as 0% (inactive accounts are not refreshed).
     When switching, an eligible Pro account is preferred over any other account.
 #>
 [CmdletBinding()]
@@ -157,6 +158,30 @@ function Invoke-OrcaJson {
     return $parsed
 }
 
+function Get-WindowUsedPercent {
+    param($Window)
+
+    $pct = Get-Prop -Object $Window -Name 'usedPercent'
+    if ($null -eq $pct) {
+        return $null
+    }
+    $culture = [System.Globalization.CultureInfo]::InvariantCulture
+    $style = [System.Globalization.NumberStyles]::Float
+    [double]$num = 0
+    if (-not [double]::TryParse([string]$pct, $style, $culture, [ref]$num)) {
+        return $null
+    }
+
+    # Orca does not refresh inactive accounts, so a window whose reset time has passed is stale: count it as 0.
+    [double]$resetsAt = 0
+    if ([double]::TryParse([string](Get-Prop -Object $Window -Name 'resetsAt'), $style, $culture, [ref]$resetsAt)) {
+        if ($resetsAt -gt 0 -and $resetsAt -le [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) {
+            return [double]0
+        }
+    }
+    return $num
+}
+
 function Get-MaxUsedPercent {
     param($RateLimits)
 
@@ -164,38 +189,12 @@ function Get-MaxUsedPercent {
         return $null
     }
 
-    $values = New-Object System.Collections.Generic.List[double]
-
-    $weekly = Get-Prop -Object $RateLimits -Name 'weekly'
-    $weeklyPct = Get-Prop -Object $weekly -Name 'usedPercent'
-    if ($null -ne $weeklyPct) {
-        [double]$num = 0
-        if ([double]::TryParse([string]$weeklyPct, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$num)) {
-            $values.Add($num)
-        }
-    }
-
-    $buckets = Get-Prop -Object $RateLimits -Name 'buckets'
-    if ($null -ne $buckets) {
-        foreach ($bucket in @($buckets)) {
-            $bucketPct = Get-Prop -Object $bucket -Name 'usedPercent'
-            if ($null -ne $bucketPct) {
-                [double]$num = 0
-                if ([double]::TryParse([string]$bucketPct, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$num)) {
-                    $values.Add($num)
-                }
-            }
-        }
-    }
-
-    if ($values.Count -eq 0) {
-        return $null
-    }
-
-    $max = $values[0]
-    for ($i = 1; $i -lt $values.Count; $i++) {
-        if ($values[$i] -gt $max) {
-            $max = $values[$i]
+    $windows = @(Get-Prop -Object $RateLimits -Name 'weekly') + @(Get-Prop -Object $RateLimits -Name 'buckets')
+    $max = $null
+    foreach ($window in $windows) {
+        $used = Get-WindowUsedPercent -Window $window
+        if ($null -ne $used -and ($null -eq $max -or $used -gt $max)) {
+            $max = $used
         }
     }
     return $max

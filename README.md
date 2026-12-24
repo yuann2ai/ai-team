@@ -165,7 +165,7 @@ orca orchestration worker-start를 사용해 병렬 실행해 줘.
 
 ### 자동 전환 (`agy-account-rotate.ps1`)
 - 이 저장소의 `<팀장 워크트리>\tools\agy-account-rotate.ps1`로 자동 전환을 수행합니다.
-- **동작**: 활성 계정 사용량(`weekly`와 `buckets` 중 최댓값)이 `-Threshold` 이상이면, 기준 미만인 계정 중 **Pro 계정을 먼저**, 같은 등급이면 사용량이 가장 낮은 계정으로 전환하고 전환 여부를 다시 확인합니다. 후보가 없으면 전환하지 않고 경고(종료 코드 `2`)합니다.
+- **동작**: 활성 계정 사용량(`weekly`와 `buckets` 중 최댓값)이 `-Threshold` 이상이면, 기준 미만인 계정 중 **Pro 계정을 먼저**, 같은 등급이면 사용량이 가장 낮은 계정으로 전환하고 전환 여부를 다시 확인합니다. 초기화 시각(`resetsAt`)이 지난 한도는 0%로 봅니다. 후보가 없으면 전환하지 않고 경고(종료 코드 `2`)합니다.
 - **Pro 계정은 90%** (2026-12-23): `%LOCALAPPDATA%\agy-rotate\plans.json`에 `{"<이메일>": "pro"}`로 적은 계정은 `-ProThreshold`(기본 `90`)를, 나머지는 `-Threshold`를 기준으로 씁니다. 파일이 없거나 깨졌으면 모든 계정에 `-Threshold`를 씁니다. Orca는 Antigravity 플랜 이름을 알려 주지 않으므로 등급을 바꾸면 이 파일을 직접 고칩니다.
 - **옵션**: `-Threshold` (기본 `80`), `-ProThreshold` (기본 `90`), `-PlansPath`, `-DryRun`, `-LogPath` (기본 `%LOCALAPPDATA%\agy-rotate\rotate.log`)
 - 운영 기준은 Windows 작업 스케줄러 작업 `"Orca agy account rotate"`를 10분마다 `-Threshold 70`으로 실행하는 것입니다. 원래 PC에는 등록되어 있지만 PC마다 따로 등록해야 하며, 등록 여부는 `Get-ScheduledTask -TaskName 'Orca agy account rotate'`로 확인합니다.
