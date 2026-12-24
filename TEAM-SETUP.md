@@ -241,6 +241,10 @@ flowchart TB
 - **계정 자동 전환 스케줄러는 main과 hp에만 있습니다**(hp는 2026-12-19 등록). work·cctv에는 없으므로 그 PC의 계정은 자동으로 바뀌지 않습니다. 서브는 Pro 계정에 고정하는 방침이라 지금은 문제가 없습니다. `orca account list`는 `--environment`로 다른 PC를 조회할 수 없습니다.
 - **페어링 목록은 PC마다 따로 저장됩니다.** `orca environment list --environment hp`는 거부되므로, hp의 연결은 hp에서 터미널을 열어 `orca environment list`로 확인합니다. 페어링 코드는 지휘하는 PC 하나에만 쓸 수 있으므로 새 sub는 main용·hp용 코드를 따로 만들어 각각 등록합니다(`tools/orca-pair-sub.ps1`).
 - **원격 조회는 `orca terminal create --environment <이름> --worktree path:<홈 폴더> --command ...`로 합니다.** 기본 셸이 PC마다 달라서(hp는 cmd) PowerShell 문법은 `powershell -NoProfile -EncodedCommand <base64>`로 감싸면 안전합니다. 다 쓴 터미널은 `orca terminal close`로 닫습니다.
+- **Orca의 "CLI 업데이트"에서 실패가 떠도 다시 시도부터 누르지 않습니다**(2026-12-24, main·hp). 먼저 그 PC에서 `<CLI> --version`을 확인합니다.
+  - **Kilo CLI(npm 설치):** Orca가 실행하는 `kilo upgrade`가 "Install anyways?"라고 묻고, Orca는 답할 수 없어 매번 실패합니다. `npm install -g @kilocode/cli@latest`로 직접 올립니다.
+  - **OpenCode(winget 설치):** Orca는 npm(`@opencode/cli`)의 최신 버전과 비교하는데 winget 등록이 늦으면(당시 npm 2.6.7, winget 2.6.5) 올릴 것이 없어 실패로 나옵니다. winget에 새 버전이 올라올 때까지 기다립니다.
+  - **hp의 Claude Code:** 실패로 표시됐지만 실제로는 최신(2.1.358)이었습니다. 표시가 틀린 원인은 확인하지 못했습니다.
 
 ---
 
