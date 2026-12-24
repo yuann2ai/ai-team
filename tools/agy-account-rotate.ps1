@@ -6,11 +6,21 @@
     Queries `orca account list --json`, checks the active Antigravity account's maximum
     weekly/bucket usage percentage, and switches to the lowest-usage eligible account
     below the threshold if needed.
+
+    Orca does not report the Antigravity plan (Plus/Pro), so plans are read from a local
+    JSON file (default: %LOCALAPPDATA%\agy-rotate\plans.json), e.g. {"user@example.com": "pro"}.
+    Accounts listed as "pro" use -ProThreshold; all others use -Threshold.
+    When switching, an eligible Pro account is preferred over any other account.
 #>
 [CmdletBinding()]
 param(
     [ValidateRange(0, 100)]
     [double]$Threshold = 80,
+
+    [ValidateRange(0, 100)]
+    [double]$ProThreshold = 90,
+
+    [string]$PlansPath = (Join-Path $env:LOCALAPPDATA 'agy-rotate\plans.json'),
 
     [switch]$DryRun,
 
@@ -39,6 +49,36 @@ function Get-Prop {
     return $prop.Value
 }
 
+function Read-AccountPlans {
+    param([string]$Path)
+
+    if ([string]::IsNullOrWhiteSpace($Path) -or -not (Test-Path -LiteralPath $Path)) {
+        return $null
+    }
+    try {
+        return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json)
+    }
+    catch {
+        Write-Warning "plans file unreadable, using -Threshold for every account: $Path"
+        return $null
+    }
+}
+
+function Test-ProAccount {
+    param([string]$Email)
+
+    return (-not [string]::IsNullOrWhiteSpace($Email) -and (Get-Prop -Object $script:AccountPlans -Name $Email) -eq 'pro')
+}
+
+function Get-AccountThreshold {
+    param([string]$Email)
+
+    if (Test-ProAccount -Email $Email) {
+        return $ProThreshold
+    }
+    return $Threshold
+}
+
 function Write-RotateLog {
     param(
         [Parameter(Mandatory = $true)]
@@ -59,7 +99,7 @@ function Write-RotateLog {
 
     $timestamp = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ssK')
     $safeEmail = if ([string]::IsNullOrWhiteSpace($ActiveEmail)) { 'unknown' } else { $ActiveEmail }
-    $line = "{0} | active={1} | usage={2} | threshold={3}% | decision={4}" -f $timestamp, $safeEmail, $UsageText, $Threshold, $Decision
+    $line = "{0} | active={1} | usage={2} | threshold={3}% | decision={4}" -f $timestamp, $safeEmail, $UsageText, (Get-AccountThreshold -Email $ActiveEmail), $Decision
     if (-not [string]::IsNullOrWhiteSpace($Detail)) {
         $line = "$line | detail=$Detail"
     }
@@ -192,10 +232,7 @@ function Select-BestCandidate {
         [Parameter(Mandatory = $true)]
         $Accounts,
 
-        [string]$ActiveAccountId,
-
-        [Parameter(Mandatory = $true)]
-        [double]$Limit
+        [string]$ActiveAccountId
     )
 
     $best = $null
@@ -215,12 +252,14 @@ function Select-BestCandidate {
         if ($null -eq $usage) {
             continue
         }
-        if ($usage -ge $Limit) {
+        if ($usage -ge (Get-AccountThreshold -Email ([string](Get-Prop -Object $entry -Name 'email')))) {
             continue
         }
 
-        if ($null -eq $best -or $usage -lt $best.Usage) {
-            $email = [string](Get-Prop -Object $entry -Name 'email')
+        # Free accounts lack the default worker model, so any eligible Pro account wins over them.
+        $email = [string](Get-Prop -Object $entry -Name 'email')
+        $isPro = Test-ProAccount -Email $email
+        if ($null -eq $best -or ($isPro -and -not $best.IsPro) -or ($isPro -eq $best.IsPro -and $usage -lt $best.Usage)) {
             if ([string]::IsNullOrWhiteSpace($email)) {
                 $email = 'unknown'
             }
@@ -228,6 +267,7 @@ function Select-BestCandidate {
                 AccountId = $acctId
                 Email     = $email
                 Usage     = $usage
+                IsPro     = $isPro
             }
         }
     }
@@ -259,6 +299,7 @@ function Get-AccountListPayload {
 }
 
 $orcaCli = Get-OrcaCliCommand
+$script:AccountPlans = Read-AccountPlans -Path $PlansPath
 
 try {
     $listPayload = Get-AccountListPayload -CliCommand $orcaCli -JsonPath $InputJsonPath
@@ -309,18 +350,19 @@ if ($null -eq $activeUsage) {
 }
 
 $activeUsageText = "$activeUsage%"
+$activeThreshold = Get-AccountThreshold -Email $activeEmail
 
-if ($activeUsage -lt $Threshold) {
+if ($activeUsage -lt $activeThreshold) {
     $msg = Write-RotateLog -Path $LogPath -ActiveEmail $activeEmail -UsageText $activeUsageText -Decision 'ok' -Detail 'below threshold'
     Write-Output $msg
     exit 0
 }
 
-$candidate = Select-BestCandidate -Accounts $antigravityAccounts -ActiveAccountId $activeAccountId -Limit $Threshold
+$candidate = Select-BestCandidate -Accounts $antigravityAccounts -ActiveAccountId $activeAccountId
 if ($null -eq $candidate) {
     $warnText = '모든 계정이 임계값 이상'
     $msg = Write-RotateLog -Path $LogPath -ActiveEmail $activeEmail -UsageText $activeUsageText -Decision 'no-candidate' -Detail $warnText
-    Write-Warning "${warnText} (active=${activeEmail}, usage=${activeUsageText}, threshold=${Threshold}%). 전환하지 않습니다."
+    Write-Warning "${warnText} (active=${activeEmail}, usage=${activeUsageText}, threshold=${activeThreshold}%). 전환하지 않습니다."
     Write-Output $msg
     exit 2
 }
@@ -328,7 +370,7 @@ if ($null -eq $candidate) {
 if ($DryRun) {
     $detail = "would switch to $($candidate.Email) ($($candidate.Usage)%)"
     $msg = Write-RotateLog -Path $LogPath -ActiveEmail $activeEmail -UsageText $activeUsageText -Decision 'dry-run' -Detail $detail
-    Write-Output "[DRY-RUN] Active account $activeEmail ($activeUsageText) >= $Threshold%. Would select $($candidate.Email) ($($candidate.Usage)%)."
+    Write-Output "[DRY-RUN] Active account $activeEmail ($activeUsageText) >= $activeThreshold%. Would select $($candidate.Email) ($($candidate.Usage)%)."
     Write-Output $msg
     exit 0
 }

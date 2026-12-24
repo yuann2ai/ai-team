@@ -123,7 +123,7 @@ Get-ChildItem $out -Filter *.out | ForEach-Object { "== $($_.Name)"; Get-Content
 
 ## 5. 계정 자동 전환 켜기 (README 5절)
 
-Antigravity 활성 계정은 PC 전체에 하나이고 모든 agy 워커가 공유합니다. 사용량 표시가 늦게 갱신되므로 70%에서 미리 전환합니다.
+Antigravity 활성 계정은 PC 전체에 하나이고 모든 agy 워커가 공유합니다. 사용량 표시가 늦게 갱신되므로 70%에서 미리 전환합니다. Pro 계정은 90%에서 전환합니다(PC마다 `plans.json` 필요, 아래 참고).
 
 ```powershell
 $script = '<팀장 워크트리>\tools\agy-account-rotate.ps1'
@@ -132,6 +132,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $script -DryRun -Threshold 7
 Get-Content "$env:LOCALAPPDATA\agy-rotate\rotate.log" -Tail 5          # 동작 확인
 ```
 
+- **Antigravity 플랜(Plus/Pro)은 자동으로 구분되지 않습니다 (2026-12-23 omen_yuann PC, `agy 1.6.2`).** `orca account list --json`은 Claude·Codex에만 `planType`을 줍니다. 5시간 한도(`gemini-5h`)가 Pro 계정 2개에만 보였지만, 유료 안에서 Plus와 Pro를 가르는 근거는 찾지 못했습니다. 그래서 `%LOCALAPPDATA%\agy-rotate\plans.json`에 Pro 계정을 직접 적습니다. 저장소 밖 파일이라 PC마다 만들어야 하고, 없으면 그 PC는 모든 계정을 70%로 봅니다. 스케줄러는 다시 등록하지 않아도 되지만, 스케줄러가 가리키는 워크트리의 스크립트가 새 버전이어야 합니다. 전환할 때는 기준 미만인 Pro 계정을 먼저 고릅니다(무료 계정에는 워커 기본 모델이 없기 때문). 무료 계정이 활성인 동안 Pro 한도가 회복돼도, 활성 계정이 기준에 닿기 전에는 되돌아가지 않습니다.
+- **Antigravity의 Claude/GPT 한도는 Gemini와 별개이고, Pro에서도 작습니다 (2026-12-23 omen_yuann PC).** `worker-start --agent antigravity --model claude-sonnet-5-5-high`로 띄운 워커 1명이 약 20분 만에 5시간 한도에 걸렸습니다(직전 표시값: 5시간 80%, 주간 40%). 원고 2쪽은 다 썼지만 빌드 확인 전에 멈췄으므로, 긴 배치가 아니라 짧은 검토·교정에 씁니다.
+  - 무료 계정에는 Claude 모델이 없습니다. 작업 중에 활성 계정이 그런 계정으로 바뀌면 `Antigravity couldn't use claude-sonnet-5-5`(`modelUnavailable`)로 멈춥니다. 같은 워크트리를 `--worktree path:<경로>`로 지정하고 `--model` 없이 새 워커를 띄워 이어받게 했습니다.
+  - **무료 계정에는 워커 기본 모델(`gemini-4-neon-high`)도 없습니다 (2026-12-23 omen_yuann PC).** Pro 계정의 5시간 한도가 차서 사용자가 무료 계정으로 바꾸자, 돌던 워커가 모두 `modelUnavailable`로 멈췄습니다. 이때 `orchestration send`로 재개하면 모델이 그대로라 다시 멈춥니다. 워커를 `worker-stop`한 뒤 같은 워크트리에 `--model gemini-helium-high`로 새 워커를 띄워 이어받게 합니다(쓰던 파일은 워크트리에 남음). Neon으로 계속하려면 Pro 계정의 초기화 시각을 기다립니다. 계정마다 쓸 수 있는 모델은 `agy models`로 확인합니다.
+  - 워커 10명 안팎이 한 계정을 같이 쓰면 Pro의 5시간 한도도 약 35분 만에 찹니다. 여러 팀장 세션이 함께 돌릴 때는 워커 시작 시각을 나눕니다.
+- **스케줄러가 가리키는 워크트리가 없어지면 자동 전환은 조용히 멈춥니다 (2026-12-23 omen_yuann PC).** `on_boarding`이 17:09쯤 지워진 뒤 `LastTaskResult`가 `4294770688`이 되고 `rotate.log`에 새 줄이 생기지 않았습니다. 워크트리를 정리하기 전에 `(Get-ScheduledTask -TaskName 'Orca agy account rotate').Actions.Arguments`의 경로를 확인합니다. 2026-12-24에 지워질 일이 없는 기본 체크아웃 `C:\Users\omen_yuann\orca\projects\ai-team\tools\agy-account-rotate.ps1`로 다시 등록했습니다.
 - 시험할 때는 `-LogPath`를 임시 폴더로 주면 실제 로그(`%LOCALAPPDATA%\agy-rotate\rotate.log`)에 시험 기록이 섞이지 않습니다.
 - 정상이면 `decision=ok | detail=below threshold`처럼 한 줄이 나오고 종료 코드는 `0`입니다 (2026-12-10 확인: Antigravity 계정 4개 인식, 활성 계정 10%).
 - DryRun 사용량은 `weekly`와 `buckets` 중 큰 값이라 `orca account list`의 주간 사용량보다 높게 나올 수 있습니다 (2026-12-10 omen_yuann PC: 주간 10%, DryRun 33%).
