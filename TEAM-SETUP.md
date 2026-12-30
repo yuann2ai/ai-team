@@ -222,7 +222,7 @@ flowchart TB
 | RAM | 31GB | 31GB | 32GB | 32GB |
 | GPU | RTX 5060 Laptop 8GB | RTX 4060 Laptop 8GB | RX 580 (CUDA 없음) | RTX 4070 SUPER 12GB |
 | 디스크 남은 용량 | C 89 · D 1073 · G 85 GB | C 268 · D 1144 · G 255 GB | C 144 · D 372 · E 783 · G 137 GB | C 405 · D 1863 · E 1160 · G 1599 GB |
-| 에이전트 CLI | claude · codex · agy | claude · agy | claude · codex · gemini · agy | claude · agy |
+| 에이전트 CLI | claude · codex · agy | claude · codex(2026-12-30 설치·로그인) · agy | claude · codex · gemini · agy | claude · agy |
 | 개발 도구 | node · git · gh · WSL(Ubuntu-24.04) | git · gh · WSL(Ubuntu-24.04) | node · git · gh · WSL(Ubuntu) | gh 만 (**git·node 없음**), WSL 배포판 없음 |
 | Antigravity 계정 | 6개 (활성 yuann2ai) | 4개 (활성 yuann2ai) | 6개 (활성 yuann@n3n) | 4개 (활성 yuann2ai) |
 | 기본 셸 | PowerShell | **cmd** | PowerShell(MSYS UCRT64) | PowerShell |
@@ -236,6 +236,7 @@ flowchart TB
 
 ### 7-3. 겪은 함정
 
+- **`winget install OpenAI.Codex` 뒤에 `codex` 명령이 안 잡힐 수 있습니다**(2026-12-30, hp, 0.180.0). 설치는 성공으로 나오지만 패키지 폴더에는 `codex-x86_64-pc-windows-msvc.exe`만 있었습니다. `%USERPROFILE%\.local\bin\codex.cmd` 래퍼를 만들어 그 exe를 부르게 하면 해결되고, `orca agent installed`에도 `codex`가 나타납니다. 로그인은 `codex login`(다른 PC의 브라우저로 승인하려면 `codex login --device-auth`)으로 따로 해야 합니다.
 - **Antigravity 계정은 일부러 모든 PC에 같은 구글 계정을 연동해 두었습니다.** yuann2ai·studyuann·bch4980·bch4981은 네 PC에 모두, n3n_sw·yuann@n3n은 main·work에 있습니다. 한도는 계정 단위라 PC를 늘려도 늘지 않고, 같은 계정을 여러 PC에서 동시에 활성으로 쓰면 한도에 더 빨리 닿습니다(2026-12-19 조회 때 main·hp·cctv가 모두 yuann2ai 활성).
   - **운영 방침(2026-12-19 결정):** 서브는 계정을 하나씩 고정하고(2026-12-19: work=`studyuann`, cctv=`yuann2ai`(Pro, 5절 참고). 두 PC에는 스케줄러가 없어 `orca account select`로 한 번 바꾸면 그대로 유지됨), main급(main·hp)은 남은 계정 중에서 자유롭게 바꿔 씁니다. 그러면 서브 워커와 main급 워커가 같은 계정 한도를 나눠 쓰지 않습니다.
 - **계정 자동 전환 스케줄러는 main과 hp에만 있습니다**(hp는 2026-12-19 등록). work·cctv에는 없으므로 그 PC의 계정은 자동으로 바뀌지 않습니다. 서브는 Pro 계정에 고정하는 방침이라 지금은 문제가 없습니다. `orca account list`는 `--environment`로 다른 PC를 조회할 수 없습니다.
